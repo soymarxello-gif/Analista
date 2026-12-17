@@ -314,15 +314,18 @@ class MainActivity : ComponentActivity() {
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                         SignalBadge(signal)
-                        Text("${"%.1f".format(score)}", fontWeight = FontWeight.Bold)
+                        Text("${\"%.1f\".format(score)}", fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(executionLabel(candidate), style = MaterialTheme.typography.bodySmall)
+                    Text(if (decision == null) "Decisión final pendiente" else executionLabel(candidate), style = MaterialTheme.typography.bodySmall)
                     Text(if (expanded) "Ocultar detalle ▲" else "Ver detalle ▼", style = MaterialTheme.typography.labelMedium)
                 }
                 if (expanded) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    if (decision == null) {
+                        DetailLine("Decisión", "Pendiente de evaluación final")
+                    }
                     decision?.let {
                         DetailLine("Decisión", "${signalLabel(it.preliminarySignal)} → ${signalLabel(it.finalSignal)}")
                         DetailLine("Contrato", if (it.eligibleForContract) "Elegible para revisión manual" else "Bloqueado")
@@ -336,7 +339,7 @@ class MainActivity : ComponentActivity() {
                     plan?.let {
                         DetailLine("Plan", if (it.riskPlanValid) "Válido" else "No válido")
                         DetailLine("Niveles", "Entrada ${it.plannedEntry} · Stop ${it.structuralStop} (${it.stopType}) · Objetivo ${it.structuralTarget}")
-                        DetailLine("Riesgo", "R/R ${it.structuralRr} · ${it.riskPct}% · ${it.shares} acciones · USD ${"%.2f".format(it.riskBudget)}")
+                        DetailLine("Riesgo", "R/R ${it.structuralRr} · ${it.riskPct}% · ${it.shares} acciones · USD ${\"%.2f\".format(it.riskBudget)}")
                         DetailLine("Ranking", "Legacy #${it.legacyRank} · shadow #${it.tradeRank} · Δ ${rankDeltaLabel(it.rankDelta)}")
                     }
                     enrichment?.let {
@@ -380,7 +383,7 @@ class MainActivity : ComponentActivity() {
         val (background, foreground) = when (signal) {
             "TRIGGER_CONFIRMED" -> Color(0xFF14532D) to Color(0xFFBBF7D0)
             "READY_WAIT_TRIGGER", "READY_FOR_NEXT_SESSION", "LIVE_TRIGGER_PENDING" -> Color(0xFF164E63) to Color(0xFFCFFAFE)
-            "WATCHLIST", "SETUP_DISCOVERED" -> Color(0xFF3F3F46) to Color(0xFFE4E4E7)
+            "WATCHLIST", "SETUP_DISCOVERED", "PENDING_FINAL_DECISION" -> Color(0xFF3F3F46) to Color(0xFFE4E4E7)
             "VETO", "HARD_VETO", "DATA_BLOCKED" -> Color(0xFF450A0A) to Color(0xFFFECACA)
             else -> Color(0xFF422006) to Color(0xFFFDE68A)
         }
@@ -441,8 +444,8 @@ class MainActivity : ComponentActivity() {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Contratos ${tradeOutcomes.size} · activados $triggered")
-                        Text("Objetivos $targets · stops $stops · hit rate ${"%.1f".format(hitRate)}%")
-                        Text("Expectancy ${"%.2f".format(expectancy)}R · P&L neto USD ${"%.2f".format(netPnl)}")
+                        Text("Objetivos $targets · stops $stops · hit rate ${\"%.1f\".format(hitRate)}%")
+                        Text("Expectancy ${\"%.2f\".format(expectancy)}R · P&L neto USD ${\"%.2f\".format(netPnl)}")
                     }
                 }
             }
@@ -497,7 +500,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(
                                 institutionalUrl,
                                 { institutionalUrl = it },
-                                label = { Text("URL del servicio (https://…)") },
+                                label = { Text("URL del servicio (https://…") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -549,7 +552,7 @@ class MainActivity : ComponentActivity() {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Reproducibilidad", fontWeight = FontWeight.Bold)
-                        Text("${reproducibility.status} · cobertura ${"%.2f".format(reproducibility.coveragePct)}%")
+                        Text("${reproducibility.status} · cobertura ${\"%.2f\".format(reproducibility.coveragePct)}%")
                         Text("Manifiestos ${reproducibility.manifestCount}/${reproducibility.expectedTickers} · artefactos ${artifacts.size}")
                         Text("Proveedores: ${reproducibility.providers.joinToString().ifBlank { "sin datos" }}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -646,6 +649,8 @@ class MainActivity : ComponentActivity() {
         "WATCHLIST", "SETUP_DISCOVERED" -> "Setup descubierto"
         "VETO", "HARD_VETO" -> "No elegible"
         "DATA_BLOCKED" -> "Datos insuficientes"
+        "AVOID" -> "Sin setup"
+        "PENDING_FINAL_DECISION" -> "Decisión pendiente"
         else -> "Sin setup"
     }
 
@@ -707,8 +712,8 @@ class MainActivity : ComponentActivity() {
     )[reason] ?: reason.replace('_', ' ')
 
     private fun rankDeltaLabel(delta: Int): String = if (delta > 0) "+$delta" else delta.toString()
-    private fun fmt(value: Double?): String = value?.let { "${"%.2f".format(it)}%" } ?: "—"
-    private fun signed(value: Double): String = if (value >= 0) "+${"%.2f".format(value)}" else "%.2f".format(value)
+    private fun fmt(value: Double?): String = value?.let { "${\"%.2f\".format(it)}%" } ?: "—"
+    private fun signed(value: Double): String = if (value >= 0) "+${\"%.2f\".format(value)}" else "%.2f".format(value)
 
     private fun formatTime(epochMillis: Long): String {
         if (epochMillis <= 0) return "no registrada"
