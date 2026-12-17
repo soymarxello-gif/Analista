@@ -12,6 +12,11 @@ from institutional.runtime import InstitutionalRuntime, serialize_signal
 from institutional.store import InstitutionalStore
 
 
+def _ensure_parent_dir(path: str | Path) -> None:
+    """Create the parent directory for a SQLite store file before opening it."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+
+
 def _write_json(payload: dict[str, object], path: str | None) -> None:
     rendered = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False, default=str)
     if path:
@@ -66,6 +71,7 @@ def main() -> int:
 
     as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(timezone.utc)
     config = load_config(args.config)
+    _ensure_parent_dir(args.db)
     store = InstitutionalStore(args.db)
     try:
         ingestion: dict[str, object] | None = None
