@@ -11,10 +11,7 @@ logs/
 *.log
 cache/
 *.cache
-reports/*.csv
-reports/*.json
-reports/*.zip
-reports/history/
+reports/
 Analista*.zip
 .streamlit/secrets.toml
 .DS_Store
