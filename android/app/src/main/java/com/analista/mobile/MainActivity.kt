@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                         SignalBadge(signal)
-                        Text("${\"%.1f\".format(score)}", fontWeight = FontWeight.Bold)
+                        Text("${"%.1f".format(score)}", fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
                     plan?.let {
                         DetailLine("Plan", if (it.riskPlanValid) "Válido" else "No válido")
                         DetailLine("Niveles", "Entrada ${it.plannedEntry} · Stop ${it.structuralStop} (${it.stopType}) · Objetivo ${it.structuralTarget}")
-                        DetailLine("Riesgo", "R/R ${it.structuralRr} · ${it.riskPct}% · ${it.shares} acciones · USD ${\"%.2f\".format(it.riskBudget)}")
+                        DetailLine("Riesgo", "R/R ${it.structuralRr} · ${it.riskPct}% · ${it.shares} acciones · USD ${"%.2f".format(it.riskBudget)}")
                         DetailLine("Ranking", "Legacy #${it.legacyRank} · shadow #${it.tradeRank} · Δ ${rankDeltaLabel(it.rankDelta)}")
                     }
                     enrichment?.let {
@@ -444,8 +444,8 @@ class MainActivity : ComponentActivity() {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Contratos ${tradeOutcomes.size} · activados $triggered")
-                        Text("Objetivos $targets · stops $stops · hit rate ${\"%.1f\".format(hitRate)}%")
-                        Text("Expectancy ${\"%.2f\".format(expectancy)}R · P&L neto USD ${\"%.2f\".format(netPnl)}")
+                        Text("Objetivos $targets · stops $stops · hit rate ${"%.1f".format(hitRate)}%")
+                        Text("Expectancy ${"%.2f".format(expectancy)}R · P&L neto USD ${"%.2f".format(netPnl)}")
                     }
                 }
             }
@@ -552,7 +552,7 @@ class MainActivity : ComponentActivity() {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Reproducibilidad", fontWeight = FontWeight.Bold)
-                        Text("${reproducibility.status} · cobertura ${\"%.2f\".format(reproducibility.coveragePct)}%")
+                        Text("${reproducibility.status} · cobertura ${"%.2f".format(reproducibility.coveragePct)}%")
                         Text("Manifiestos ${reproducibility.manifestCount}/${reproducibility.expectedTickers} · artefactos ${artifacts.size}")
                         Text("Proveedores: ${reproducibility.providers.joinToString().ifBlank { "sin datos" }}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -712,8 +712,8 @@ class MainActivity : ComponentActivity() {
     )[reason] ?: reason.replace('_', ' ')
 
     private fun rankDeltaLabel(delta: Int): String = if (delta > 0) "+$delta" else delta.toString()
-    private fun fmt(value: Double?): String = value?.let { "${\"%.2f\".format(it)}%" } ?: "—"
-    private fun signed(value: Double): String = if (value >= 0) "+${\"%.2f\".format(value)}" else "%.2f".format(value)
+    private fun fmt(value: Double?): String = value?.let { "${"%.2f".format(it)}%" } ?: "—"
+    private fun signed(value: Double): String = if (value >= 0) "+${"%.2f".format(value)}" else "%.2f".format(value)
 
     private fun formatTime(epochMillis: Long): String {
         if (epochMillis <= 0) return "no registrada"
