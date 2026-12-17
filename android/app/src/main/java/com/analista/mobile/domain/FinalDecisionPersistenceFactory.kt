@@ -43,6 +43,15 @@ object FinalDecisionPersistenceFactory {
         val resolvedMacroConfidence = overlay.macroConfidence
             .takeUnless { it == "UNKNOWN" }
             ?: macroConfidence
+        val institutionalCoverage = overlay.optionsCoverage
+        val resolvedInstitutionalConflict = when {
+            overlay.institutionalConflict != "NONE" -> overlay.institutionalConflict
+            institutionalCoverage == "COMPLETE" &&
+                overlay.optionsBias == "BEARISH_WITH_DATA" &&
+                overlay.institutionalScore <= 40.0 -> "HIGH"
+            else -> "NONE"
+        }
+
         val evaluated = FinalDecisionEngine.decide(
             FinalDecisionEngine.Input(
                 preliminarySignal = candidate.signal,
@@ -52,8 +61,8 @@ object FinalDecisionPersistenceFactory {
                 macroRegime = overlay.macroRegime,
                 macroConfidence = resolvedMacroConfidence,
                 fundamentalCoverage = overlay.fundamentalCoverage,
-                institutionalCoverage = overlay.optionsCoverage,
-                institutionalConflict = overlay.institutionalConflict,
+                institutionalCoverage = institutionalCoverage,
+                institutionalConflict = resolvedInstitutionalConflict,
                 riskPlanValid = aggressiveStop.valid,
                 liveTriggerConfirmed = candidate.liveTriggerConfirmed,
                 actionability = candidate.actionabilityAtExecution,
@@ -64,7 +73,12 @@ object FinalDecisionPersistenceFactory {
                 dataQualityAllowsExecution = dataQualityAllowsExecution,
                 failedBreakout = candidate.failedBreakout,
                 hardVetoReasons = candidate.allVetoReasons,
-                penaltyReasons = (candidate.penaltyReasons + aggressiveStop.reasons).distinct()
+                penaltyReasons = (
+                    candidate.penaltyReasons +
+                        aggressiveStop.reasons +
+                        overlay.fundamentalReasons +
+                        overlay.institutionalReasons
+                ).distinct()
             )
         )
 
@@ -74,7 +88,10 @@ object FinalDecisionPersistenceFactory {
             MacroRegimeEngine.VERSION,
             FundamentalAssessmentEngine.VERSION,
             OptionMetricsEngine.VERSION,
-            InstitutionalContrarianEngine.VERSION
+            InstitutionalContrarianEngine.VERSION,
+            InsiderAssessmentEngine.VERSION,
+            OfficialContextEngine.VERSION,
+            DecisionOverlayEngine.ENGINE_VERSION
         ).joinToString("+")
         val entity = FinalDecisionEntity(
             decisionId = "$runId-${candidate.ticker}",
@@ -89,7 +106,7 @@ object FinalDecisionPersistenceFactory {
             penaltyReasons = evaluated.penaltyReasons.joinToString(","),
             macroRegime = overlay.macroRegime,
             fundamentalCoverage = overlay.fundamentalCoverage,
-            institutionalCoverage = overlay.optionsCoverage,
+            institutionalCoverage = institutionalCoverage,
             executionFreshness = candidate.quoteFreshnessStatus,
             decisionVersion = decisionBundle,
             calculatedAtUtc = calculatedAtUtc
