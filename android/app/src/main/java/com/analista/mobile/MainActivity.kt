@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
         val ordered = candidates
             .filter { candidate -> selectedFilter == "Todos" || bucket(candidate, decisionByTicker[candidate.ticker]) == selectedFilter }
             .sortedWith(
-                compareBy<CandidateEntity> { signalPriority(decisionByTicker[it.ticker]?.finalSignal ?: it.signal) }
+                compareBy<CandidateEntity> { signalPriority(decisionByTicker[it.ticker]?.finalSignal ?: "PENDING_FINAL_DECISION") }
                     .thenByDescending { decisionByTicker[it.ticker]?.finalTradeScore ?: it.score }
             )
         val counts = candidates.groupingBy { bucket(it, decisionByTicker[it.ticker]) }.eachCount()
@@ -295,8 +295,8 @@ class MainActivity : ComponentActivity() {
         decision: FinalDecisionEntity?
     ) {
         var expanded by rememberSaveable(candidate.id) { mutableStateOf(false) }
-        val signal = decision?.finalSignal ?: candidate.signal
-        val score = decision?.finalTradeScore ?: candidate.score
+        val signal = decision?.finalSignal ?: "PENDING_FINAL_DECISION"
+        val score = decision?.finalTradeScore
         Card(
             onClick = { expanded = !expanded },
             modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                         SignalBadge(signal)
-                        Text("${"%.1f".format(score)}", fontWeight = FontWeight.Bold)
+                        Text(score?.let { "%.1f".format(it) } ?: "—", fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
