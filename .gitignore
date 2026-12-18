@@ -11,9 +11,8 @@ logs/
 *.log
 cache/
 *.cache
-reports/*.csv
-reports/*.json
-reports/history/
+reports/
+Analista*.zip
 .streamlit/secrets.toml
 .DS_Store
 Thumbs.db
@@ -27,6 +26,7 @@ Thumbs.db
 
 # Android
 android/.gradle/
+android/.kotlin/
 android/local.properties
 android/**/build/
 *.apk

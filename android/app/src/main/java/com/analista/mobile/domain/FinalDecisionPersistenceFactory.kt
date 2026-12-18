@@ -44,7 +44,7 @@ object FinalDecisionPersistenceFactory {
         val resolvedMacroConfidence = overlay.macroConfidence
             .takeUnless { it == "UNKNOWN" }
             ?: macroConfidence
-        val institutionalCoverage = overlay.institutionalCoverage
+        val institutionalCoverage = overlay.optionsCoverage
         val resolvedInstitutionalConflict = when {
             overlay.institutionalConflict != "NONE" -> overlay.institutionalConflict
             institutionalCoverage == "COMPLETE" &&

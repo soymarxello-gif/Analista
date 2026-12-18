@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-
 EXCLUDED_QUOTE_TYPES = {
-    "ETF",
     "ETN",
     "MUTUALFUND",
     "MUTUAL_FUND",
@@ -32,7 +30,8 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
 
     VETO is reserved for confirmed universe/eligibility violations. Missing metadata,
     execution/liquidity quality, setup quality, trend and risk-plan deficiencies are
-    downgrade/avoid reasons and must not be promoted to hard vetoes.
+    downgrade/avoid reasons and must not be promoted to hard vetoes. Nearby earnings are
+    advisory context and never veto or downgrade a technical setup.
     """
     hard_veto: list[str] = []
 
@@ -43,14 +42,18 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
     price = row.get("price")
     market_cap = row.get("market_cap")
     quote_type = str(row.get("quote_type") or "").strip().upper()
+    allowed_quote_types = {
+        str(value).upper() for value in config.get("universe", {}).get("allowed_quote_types", ["EQUITY"])
+    }
+    is_etf = quote_type == "ETF"
 
     if price is not None and float(price) < min_price:
         hard_veto.append("price_below_min")
-    if market_cap is not None and float(market_cap) < min_market_cap:
+    if not is_etf and market_cap is not None and float(market_cap) < min_market_cap:
         hard_veto.append("market_cap_below_min")
     if quote_type in EXCLUDED_QUOTE_TYPES:
         hard_veto.append("excluded_security_type")
-    elif quote_type and quote_type != "EQUITY":
+    elif quote_type and quote_type not in allowed_quote_types:
         hard_veto.append("non_tradable_instrument")
 
     if hard_veto:
@@ -61,8 +64,6 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
         return "AVOID", ["no_valid_setup"]
     if _as_bool(row.get("failed_breakout", False)):
         return "AVOID", ["failed_breakout"]
-    if _as_bool(row.get("earnings_veto", False)):
-        return "AVOID", ["earnings_too_close"]
 
     rr = row.get("rr")
     minimum_rr = float(config.get("risk_reward", {}).get("min_rr_absolute", 1.5))
@@ -78,7 +79,7 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
     trigger = _as_bool(row.get("trigger_confirmed", False))
     quote_quality = str(row.get("execution_quote_quality") or "HIGH").upper()
     liquidity_pass = _as_bool(row.get("liquidity_pass", False))
-    eligibility_verified = price is not None and market_cap is not None and bool(quote_type)
+    eligibility_verified = price is not None and bool(quote_type)
     thresholds = config.get("signal_thresholds", {})
 
     trigger_cfg = thresholds.get("trigger_confirmed", {})

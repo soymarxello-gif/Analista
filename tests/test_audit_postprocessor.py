@@ -4,9 +4,9 @@ import pandas as pd
 
 from engine.audit_postprocessor import normalize_scan
 
-
 CONFIG = {
     "filters": {"min_price": 10, "min_market_cap_usd": 1_500_000_000},
+    "universe": {"allowed_quote_types": ["EQUITY", "ETF"]},
     "liquidity": {"max_spread_pct": 0.03, "max_quote_distance_pct": 0.15},
     "risk_reward": {"min_rr_absolute": 1.5},
     "veto_rules": {"thresholds": {"min_trend_score": 0.55}},
@@ -83,6 +83,12 @@ def test_market_cap_filter_is_hard():
     result = normalize(candidate(market_cap=1_000_000_000))
     assert result.loc[0, "signal"] == "VETO"
     assert "market_cap_below_min" in result.loc[0, "all_veto_reasons"]
+
+
+def test_etf_is_allowed_and_market_cap_min_does_not_apply():
+    result = normalize(candidate(quote_type="ETF", market_cap=1_000_000_000))
+    assert result.loc[0, "signal"] != "VETO"
+    assert "market_cap_below_min" not in result.loc[0, "all_veto_reasons"]
 
 
 def test_missing_market_cap_is_unverified_not_veto():

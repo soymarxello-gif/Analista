@@ -244,8 +244,8 @@ def evaluate_backtest(contract: Contract, bars: list[Bar]) -> Outcome:
     exit_index: int | None = None
     exit_fill: float | None = None
     exit_reason = "NONE"
-    stop_hit = False
-    target_hit = False
+    _stop_hit = False
+    _target_hit = False
     ambiguous = False
 
     for index, bar in enumerate(active):
@@ -255,24 +255,24 @@ def evaluate_backtest(contract: Contract, bars: list[Bar]) -> Outcome:
         if first_bar and not triggered_at_open and touches_stop:
             exit_index = index
             exit_reason = "AMBIGUOUS_SAME_BAR" if touches_target else "AMBIGUOUS_ENTRY_STOP_SAME_BAR"
-            stop_hit = True
-            target_hit = touches_target
+            _stop_hit = True
+            _target_hit = touches_target
             ambiguous = True
             break
         if bar.open <= contract.stop_price:
-            exit_index, exit_fill, exit_reason, stop_hit = index, _sell_fill(bar.open), "GAP_STOP", True
+            exit_index, exit_fill, exit_reason, _stop_hit = index, _sell_fill(bar.open), "GAP_STOP", True
             break
         if bar.open >= contract.target_price:
-            exit_index, exit_fill, exit_reason, target_hit = index, _sell_fill(bar.open), "GAP_TARGET", True
+            exit_index, exit_fill, exit_reason, _target_hit = index, _sell_fill(bar.open), "GAP_TARGET", True
             break
         if touches_stop and touches_target:
-            exit_index, exit_reason, stop_hit, target_hit, ambiguous = index, "AMBIGUOUS_SAME_BAR", True, True, True
+            exit_index, exit_reason, _stop_hit, _target_hit, ambiguous = index, "AMBIGUOUS_SAME_BAR", True, True, True
             break
         if touches_stop:
-            exit_index, exit_fill, exit_reason, stop_hit = index, _sell_fill(contract.stop_price), "STOP", True
+            exit_index, exit_fill, exit_reason, _stop_hit = index, _sell_fill(contract.stop_price), "STOP", True
             break
         if touches_target:
-            exit_index, exit_fill, exit_reason, target_hit = index, _sell_fill(contract.target_price), "TARGET", True
+            exit_index, exit_fill, exit_reason, _target_hit = index, _sell_fill(contract.target_price), "TARGET", True
             break
 
     if exit_index is None and len(future) >= contract.expiration_sessions and active:
@@ -364,11 +364,11 @@ def fetch_yahoo_history(tickers: list[str], start: date, end: date) -> tuple[dic
                     continue
                 bars: list[Bar] = []
                 for index, row in sub.iterrows():
-                    o, h, l, c = (_num(row.get(name)) for name in ("Open", "High", "Low", "Close"))
-                    if None in {o, h, l, c}:
+                    o, h, low, c = (_num(row.get(name)) for name in ("Open", "High", "Low", "Close"))
+                    if None in {o, h, low, c}:
                         continue
                     session = pd.Timestamp(index).date()
-                    bars.append(Bar(session=session, open=float(o), high=float(h), low=float(l), close=float(c)))
+                    bars.append(Bar(session=session, open=float(o), high=float(h), low=float(low), close=float(c)))
                 if bars:
                     histories[original] = bars
                 else:
