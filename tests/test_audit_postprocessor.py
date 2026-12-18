@@ -4,7 +4,6 @@ import pandas as pd
 
 from engine.audit_postprocessor import normalize_scan
 
-
 CONFIG = {
     "filters": {"min_price": 10, "min_market_cap_usd": 1_500_000_000},
     "universe": {"allowed_quote_types": ["EQUITY", "ETF"]},
