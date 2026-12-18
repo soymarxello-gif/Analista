@@ -31,7 +31,8 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
 
     VETO is reserved for confirmed universe/eligibility violations. Missing metadata,
     execution/liquidity quality, setup quality, trend and risk-plan deficiencies are
-    downgrade/avoid reasons and must not be promoted to hard vetoes.
+    downgrade/avoid reasons and must not be promoted to hard vetoes. Nearby earnings are
+    advisory context and never veto or downgrade a technical setup.
     """
     hard_veto: list[str] = []
 
@@ -64,8 +65,6 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
         return "AVOID", ["no_valid_setup"]
     if _as_bool(row.get("failed_breakout", False)):
         return "AVOID", ["failed_breakout"]
-    if _as_bool(row.get("earnings_veto", False)):
-        return "AVOID", ["earnings_too_close"]
 
     rr = row.get("rr")
     minimum_rr = float(config.get("risk_reward", {}).get("min_rr_absolute", 1.5))
@@ -81,7 +80,7 @@ def classify_signal(row: dict, config: dict) -> tuple[str, list[str]]:
     trigger = _as_bool(row.get("trigger_confirmed", False))
     quote_quality = str(row.get("execution_quote_quality") or "HIGH").upper()
     liquidity_pass = _as_bool(row.get("liquidity_pass", False))
-    eligibility_verified = price is not None and market_cap is not None and bool(quote_type)
+    eligibility_verified = price is not None and bool(quote_type)
     thresholds = config.get("signal_thresholds", {})
 
     trigger_cfg = thresholds.get("trigger_confirmed", {})
