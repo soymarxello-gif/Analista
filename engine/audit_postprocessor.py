@@ -6,7 +6,6 @@ import pandas as pd
 
 from scoring.signal_classifier import classify_signal
 
-
 EXCLUDED_QUOTE_TYPES = {
     "ETN",
     "MUTUALFUND",
