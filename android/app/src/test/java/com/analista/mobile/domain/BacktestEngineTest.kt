@@ -140,7 +140,9 @@ class BacktestEngineTest {
         assertEquals("CLOSED_EXPIRED", result.status)
         assertEquals(109.0, result.exitFill!!, 0.0001)
         assertTrue(result.return1dPct != null)
-        assertEquals(109.0 / 105.0 * 100.0 - 100.0, result.return1dPct!!, 0.01)
+        // return1dPct es el markout a 1 sesión; tradeReturnPct es el retorno final de la operación.
+        assertEquals(0.95, result.return1dPct!!, 0.01)
+        assertEquals(3.81, result.tradeReturnPct!!, 0.01)
     }
 
     @Test
