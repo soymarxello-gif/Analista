@@ -1,0 +1,103 @@
+name: Analista Cloud Premarket
+
+on:
+  schedule:
+    - cron: "2,22,42 12-13 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the validated report to Drive
+        type: boolean
+        default: false
+      email:
+        description: Email the report to the configured recipient
+        type: boolean
+        default: false
+
+concurrency:
+  group: analista-cloud-premarket
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify_visibility:
+    if: github.event_name == 'workflow_dispatch' || vars.ANALISTA_CLOUD_PREMARKET == 'enabled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a private operations repository
+        env:
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+        run: |
+          if [ "$PRIVATE_REPOSITORY" != "true" ]; then
+            echo "::error::Deploy this workflow to a private operations repository before running the scanner."
+            exit 1
+          fi
+  scan:
+    needs: verify_visibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      report: ${{ steps.collect.outputs.report }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install -r requirements.txt -r requirements-cloud.txt
+      - name: Run and validate the premarket scan
+        env:
+          ANALISTA_MARKET_FOLDER_ID: ${{ vars.ANALISTA_MARKET_FOLDER_ID }}
+          ANALISTA_REPORTS_FOLDER_ID: ${{ vars.ANALISTA_REPORTS_FOLDER_ID }}
+          ANALISTA_DRIVE_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_DRIVE_SERVICE_ACCOUNT }}
+          ANALISTA_REPORTS_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_REPORTS_SERVICE_ACCOUNT }}
+          FORCE_ARG: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish && '--force' || '' }}
+          PUBLISH_ARG: ${{ (github.event_name == 'schedule' || inputs.publish) && '--publish' || '' }}
+        run: python tools/cloud_premarket.py $FORCE_ARG $PUBLISH_ARG
+      - name: Find this run's report
+        id: collect
+        if: always()
+        shell: bash
+        run: |
+          if compgen -G "cloud-output/premarket-*.json" > /dev/null; then
+            echo "report=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save the report and scan as run artifacts
+        if: always() && steps.collect.outputs.report == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: analista-premarket
+          path: cloud-output/
+          retention-days: 7
+          if-no-files-found: error
+
+  email:
+    needs: scan
+    if: always() && needs.scan.outputs.report == 'true' && (inputs.email || (github.event_name == 'schedule' && vars.ANALISTA_PREMARKET_EMAIL == 'enabled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          name: analista-premarket
+          path: cloud-output
+      - run: python -m pip install pandas "exchange-calendars>=4.5"
+      - name: Deliver to the configured mailbox
+        env:
+          ANALISTA_REPORT_EMAIL: ${{ secrets.ANALISTA_REPORT_EMAIL }}
+          ANALISTA_SMTP_USER: ${{ secrets.ANALISTA_SMTP_USER }}
+          ANALISTA_SMTP_PASSWORD: ${{ secrets.ANALISTA_SMTP_PASSWORD }}
+          ANALISTA_SMTP_HOST: ${{ vars.ANALISTA_SMTP_HOST }}
+          ANALISTA_SMTP_PORT: ${{ vars.ANALISTA_SMTP_PORT }}
+          ANALISTA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python tools/cloud_premarket.py --email
