@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 EXCLUDED_QUOTE_TYPES = {
     "ETN",
     "MUTUALFUND",
