@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_PREFIXES = ("cache/", "logs/", "reports/")
+BACKTESTING_PREFIX = "backtesting/"
 FORBIDDEN_ROOT_NAMES = {
     "CONFIG_FRAGMENT_ADD_TO_CONFIG_YAML.txt",
     "CONFIG_FRAGMENT_OPTIONS_FLOW.yaml",
@@ -37,8 +38,21 @@ def hygiene_violations(paths: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(sorted(violations))
 
 
+def backtesting_artifacts(paths: tuple[str, ...]) -> tuple[str, ...]:
+    """Detect versioned backtesting artifacts without deleting them."""
+    return tuple(sorted(path for path in paths if path.startswith(BACKTESTING_PREFIX)))
+
+
 def main() -> int:
-    violations = hygiene_violations(tracked_files())
+    tracked = tracked_files()
+    violations = hygiene_violations(tracked)
+    backtesting = backtesting_artifacts(tracked)
+    if backtesting:
+        formatted = "\n".join(f"- {path}" for path in backtesting)
+        print(
+            "WARNING: backtesting artifacts are tracked (detection only, no deletion):\n"
+            f"{formatted}"
+        )
     if violations:
         formatted = "\n".join(f"- {path}" for path in violations)
         raise SystemExit(f"Generated or obsolete artifacts are tracked:\n{formatted}")

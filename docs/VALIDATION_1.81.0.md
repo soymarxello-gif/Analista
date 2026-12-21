@@ -17,6 +17,6 @@
 | Validadores CI Python | 17 aprobados |
 | Validador lógico adicional | Aprobado |
 | `compileall` y `git diff --check` | Aprobados |
-| Kotlin/Android en esta sesión | Pendiente de SDK/Gradle completo |
+| Kotlin/Android en CI | Aprobado (`android-ci.yml`: unit tests, lint y assembleDebug) |
 
 Las pruebas incluyen invariancia explícita: cambiar macro, fundamentales, opciones y sentimiento desde valores mínimos a máximos no modifica el score técnico; eliminar esos datos tampoco elimina señales. Los componentes técnicos opcionales ausentes se omiten y los pesos disponibles se renormalizan, sin imputar 50 ni penalizar.

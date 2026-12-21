@@ -1,10 +1,17 @@
 # Analista Android
 
-Aplicación Android autónoma para swing trading long-only. No requiere PC ni servidor propio después de instalarse.
+Cliente de revisión para Android del backend institucional point-in-time de Analista. Versión `1.81.0`.
+
+## Rol
+
+Android funciona como cliente de revisión manual de las señales del motor institucional. No ejecuta órdenes,
+no construye carteras y no actúa como motor autónomo de datos de mercado. El motor de decisión y la fuente
+operativa de datos viven en el backend institucional; la app consume sus señales y permite revisarlas.
 
 ## Funciones incluidas
 
-- Descarga directa de históricos diarios desde Yahoo Finance.
+- Revisión manual de señales del motor institucional (`InstitutionalEngineClient`).
+- Descarga de históricos diarios desde Yahoo Finance en modo legacy de investigación.
 - Indicadores locales: SMA20/50, RSI14, MACD, estocástico, ATR14 y volumen relativo.
 - Señales long-only con control de sobreextensión y confirmación de volumen.
 - Persistencia Room de todas las corridas, incluidas las fallidas.
@@ -24,12 +31,13 @@ gradle :app:testDebugUnitTest :app:assembleDebug
 
 El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Versión 1.1
+## Versión 1.81.0
 
+- Cliente de revisión del motor institucional point-in-time.
 - Navegación por Resumen, Historial, Backtest y Diagnóstico.
 - Razones técnicas traducidas.
 - Contexto macro local: US10Y, US30Y, VIX, DXY, WTI y Bitcoin.
-- Reintentos, fallback entre hosts Yahoo y cache local de 72 horas.
+- Reintentos, fallback entre hosts Yahoo (solo legacy) y cache local de 72 horas.
 - Telemetría visible por corrida.
 - Seguimiento preliminar de retornos de señales históricas.
 - Diagnóstico de notificaciones, alarmas exactas y ejecuciones automáticas.

@@ -453,12 +453,11 @@ st.markdown(
         <div class="main-title">Analista</div>
         <div class="main-subtitle">Real-Time Long Swing Setup Scanner · Acciones comunes USA · Long-only · Swing 4–21 días</div>
         <div class="badge-row">
-            <span class="badge">Yahoo/yfinance</span>
+            <span class="badge">Institucional · SIP point-in-time</span>
             <span class="badge">Setup scanner</span>
             <span class="badge">Put/Call Flow</span>
             <span class="badge">2 decimales</span>
             <span class="badge">Selector CSV</span>
-            <span class="badge">No ETFs operables</span>
         </div>
     </div>
     """,
@@ -476,7 +475,7 @@ with st.sidebar:
 
     if not csv_files:
         st.error("No encontré archivos CSV en `reports/` ni `reports/history/`.")
-        st.info("Ejecuta primero: `python run_scanner.py --verbose`")
+        st.info("Ejecuta primero: `python run_scanner.py --engine legacy`")
         st.stop()
 
     default_idx = 0
