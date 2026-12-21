@@ -31,3 +31,7 @@ android/local.properties
 android/**/build/
 *.apk
 *.aab
+
+# Backtesting artifacts (UNUSABLE)
+backtesting/runs/
+backtesting/index.jsonl
