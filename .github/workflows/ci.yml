@@ -21,6 +21,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+      - name: Secret scan (gitleaks)
+        continue-on-error: true
+        uses: gitleaks/gitleaks-action@v2
+      - name: Python security lint (bandit)
+        continue-on-error: true
+        run: |
+          python -m pip install bandit
+          bandit -r . -ll --exclude ./android
       - name: Validate project structure
         run: python tools/validate_project.py
       - name: Validate repository hygiene
@@ -71,3 +79,13 @@ jobs:
         run: pytest -q
       - name: Ruff full lint
         run: ruff check .
+      - name: Resolved dependency versions
+        run: |
+          python - <<'PY'
+          import importlib.metadata as md
+          for name in ("yfinance", "pandas", "numpy", "PyYAML", "streamlit", "plotly", "loguru", "python-dateutil", "pytz", "exchange-calendars", "fastapi", "uvicorn", "pytest", "ruff"):
+              try:
+                  print(f"{name}=={md.version(name)}")
+              except md.PackageNotFoundError:
+                  print(f"{name}==NOT_INSTALLED")
+          PY
