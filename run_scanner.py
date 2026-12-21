@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,6 +50,23 @@ def _legacy(args: argparse.Namespace) -> None:
     save_reports(frame, config, json_out=args.json_out, csv_out=args.csv_out)
 
 
+def _warn_deprecated_flags(args: argparse.Namespace) -> None:
+    active = []
+    if args.max_candidates is not None:
+        active.append("--max-candidates")
+    if args.csv_out is not None:
+        active.append("--csv-out")
+    if args.verbose:
+        active.append("--verbose")
+    if args.no_intraday:
+        active.append("--no-intraday")
+    if active:
+        print(
+            f"WARNING: deprecated flags ignored by the institutional engine: {', '.join(active)}",
+            file=sys.stderr,
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Analista institutional swing scanner")
     parser.add_argument("--config", default=None)
@@ -59,15 +77,34 @@ def main() -> int:
     parser.add_argument("--symbols", default=None, help="Comma-separated live-ingestion scope; default is full universe")
     parser.add_argument("--json-out", default=None)
     parser.add_argument("--engine", choices=("institutional", "legacy"), default="institutional")
-    parser.add_argument("--max-candidates", type=int, default=None, help="Legacy compatibility only")
-    parser.add_argument("--csv-out", default=None, help="Legacy compatibility only")
-    parser.add_argument("--verbose", action="store_true", help="Legacy compatibility only")
-    parser.add_argument("--no-intraday", action="store_true", help="Legacy compatibility only")
+    parser.add_argument(
+        "--max-candidates",
+        type=int,
+        default=None,
+        help="Deprecated legacy-only flag; ignored by the institutional engine",
+    )
+    parser.add_argument(
+        "--csv-out",
+        default=None,
+        help="Deprecated legacy-only flag; ignored by the institutional engine",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Deprecated no-op flag; retained for backward compatibility",
+    )
+    parser.add_argument(
+        "--no-intraday",
+        action="store_true",
+        help="Deprecated no-op flag; retained for backward compatibility",
+    )
     args = parser.parse_args()
 
     if args.engine == "legacy":
         _legacy(args)
         return 0
+
+    _warn_deprecated_flags(args)
 
     as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(timezone.utc)
     config = load_config(args.config)
