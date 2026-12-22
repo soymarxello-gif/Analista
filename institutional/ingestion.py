@@ -435,7 +435,9 @@ class InstitutionalIngestor:
             # makes the just-completed atomic batch visible to the scan at that same
             # boundary while still preventing historical runs from seeing the backfill.
             ingested_at = as_of
-            for item in rows:
+            for alpaca_symbol, rows in payload["bars"].items():
+                symbol = (internal_by_alpaca or {}).get(alpaca_symbol, alpaca_symbol.replace(".", "-"))
+                for item in rows:
                     open_ = float(item["o"])
                     high_ = float(item["h"])
                     low_ = float(item["l"])
