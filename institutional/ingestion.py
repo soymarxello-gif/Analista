@@ -173,6 +173,7 @@ class InstitutionalIngestor:
             or record.market_cap_usd is None
             or record.market_cap_usd >= 1_500_000_000
         ]
+        internal_by_alpaca = {alpaca: internal for internal, alpaca in alpaca_symbols.items()}
         bars_stored = 0
         for offset in range(0, len(requested_symbols), batch_size):
             batch = requested_symbols[offset : offset + batch_size]
@@ -181,7 +182,14 @@ class InstitutionalIngestor:
                 starts = [latest[symbol] + timedelta(seconds=1) for symbol in batch if symbol in latest]
                 start_at = min(starts) if len(starts) == len(batch) else as_of - timedelta(days=max(500, history_sessions * 2))
                 start = start_at.date().isoformat()
-                bars = self._alpaca_bars(batch, start, as_of, feed, headers)
+                bars = self._alpaca_bars(
+                    [alpaca_symbols.get(symbol, symbol) for symbol in batch],
+                    start,
+                    as_of,
+                    feed,
+                    headers,
+                    internal_by_alpaca=internal_by_alpaca,
+                )
                 self.store.put_price_bars(bars)
                 bars_stored += len(bars)
             except IngestionError as exc:
