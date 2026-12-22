@@ -435,19 +435,28 @@ class InstitutionalIngestor:
             # makes the just-completed atomic batch visible to the scan at that same
             # boundary while still preventing historical runs from seeing the backfill.
             ingested_at = as_of
-            for alpaca_symbol, rows in payload["bars"].items():
-                symbol = (internal_by_alpaca or {}).get(alpaca_symbol, alpaca_symbol.replace(".", "-"))
-                for item in rows:
+            for item in rows:
+                    open_ = float(item["o"])
+                    high_ = float(item["h"])
+                    low_ = float(item["l"])
+                    close_ = float(item["c"])
+                    volume_ = int(item["v"])
+                    if min(open_, high_, low_, close_) <= 0:
+                        continue
+                    if high_ < max(open_, close_, low_) or low_ > min(open_, close_, high_):
+                        continue
+                    if volume_ < 0:
+                        continue
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
                     output.append(
                         PriceBar(
                             symbol=symbol,
                             session=session,
-                            open=float(item["o"]),
-                            high=float(item["h"]),
-                            low=float(item["l"]),
-                            close=float(item["c"]),
-                            volume=int(item["v"]),
+                            open=open_,
+                            high=high_,
+                            low=low_,
+                            close=close_,
+                            volume=volume_,
                             available_at=ingested_at,
                             source="ALPACA",
                             feed=feed.upper(),
