@@ -32,7 +32,7 @@ UniqueKeyLoader.add_constructor(
 
 def validate_yaml() -> bool:
     with CONFIG_PATH.open("r", encoding="utf-8") as f:
-        yaml.load(f, Loader=UniqueKeyLoader)
+        yaml.load(f, Loader=UniqueKeyLoader)  # nosec B506 - UniqueKeyLoader subclasses yaml.SafeLoader
     print("OK config.yaml sin claves duplicadas.")
     return True
 
