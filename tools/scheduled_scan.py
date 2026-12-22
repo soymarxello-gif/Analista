@@ -18,6 +18,10 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--config", default=None)
     parser.add_argument("--ingest-live", action="store_true")
+    parser.add_argument("--source", choices=("alpaca", "auto", "mde"), default="alpaca")
+    parser.add_argument("--mde-db", default=None)
+    parser.add_argument("--mde-latest-bar-date", default=None)
+    parser.add_argument("--refresh-candidates", action="store_true")    
     args = parser.parse_args()
     gate = evaluate_scheduled_slot(args.scheduled_slot)
     print(f"NYSE schedule gate: run={gate.should_run} reason={gate.reason} target={gate.scheduled_for_et}")
@@ -28,6 +32,14 @@ def main() -> int:
         command.extend(["--config", args.config])
     if args.ingest_live:
         command.append("--ingest-live")
+    if args.source != "alpaca":
+        command.extend(["--source", args.source])
+    if args.mde_db:
+        command.extend(["--mde-db", args.mde_db])
+    if args.mde_latest_bar_date:
+        command.extend(["--mde-latest-bar-date", args.mde_latest_bar_date])
+    if args.refresh_candidates:
+        command.append("--refresh-candidates")        
     return subprocess.run(command, cwd=ROOT, check=False).returncode
 
 
