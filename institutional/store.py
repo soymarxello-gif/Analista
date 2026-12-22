@@ -222,15 +222,13 @@ class InstitutionalStore:
         if start is not None:
             clauses.append("session >= ?")
             params.append(_iso(start))
-        query = f"""
-            WITH ranked AS (
-                SELECT *, ROW_NUMBER() OVER (
-                    PARTITION BY symbol, session ORDER BY available_at DESC
-                ) AS row_number
-                FROM price_bars WHERE {' AND '.join(clauses)}
-            )
-            SELECT * FROM ranked WHERE row_number = 1 ORDER BY session
-        """
+        query = (
+            f"WITH ranked AS ("  # nosec B608 - constant clause fragments; values bound as params
+            f" SELECT *, ROW_NUMBER() OVER ("
+            f" PARTITION BY symbol, session ORDER BY available_at DESC"
+            f" ) AS row_number FROM price_bars WHERE {' AND '.join(clauses)}"
+            f" ) SELECT * FROM ranked WHERE row_number = 1 ORDER BY session"
+        )
         with self._lock:
             rows = self.connection.execute(query, params).fetchall()
         if limit is not None:
