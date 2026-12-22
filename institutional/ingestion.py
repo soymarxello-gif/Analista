@@ -212,6 +212,72 @@ class InstitutionalIngestor:
             errors=tuple(errors),
         )
 
+    def refresh_bars(
+        self,
+        symbols: list[str],
+        *,
+        as_of: datetime | None = None,
+        lookback_days: int = 10,
+        batch_size: int = 150,
+    ) -> IngestionResult:
+        """Re-fetch recent daily bars (SIP) for an explicit list of candidate symbols."""
+        as_of = (as_of or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        key = os.getenv("APCA_API_KEY_ID", "").strip()
+        secret = os.getenv("APCA_API_SECRET_KEY", "").strip()
+        feed = os.getenv("APCA_DATA_FEED", "sip").strip().lower()
+        if not key or not secret:
+            raise IngestionError("APCA_API_KEY_ID and APCA_API_SECRET_KEY are required for live ingestion")
+        if not symbols:
+            return IngestionResult("COMPLETE", 0, 0, 0, 0, feed.upper(), ())
+        headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
+        assets = self.client.request(
+            f"{self.ALPACA_ASSETS}?{urlencode({'status': 'active', 'asset_class': 'us_equity'})}",
+            headers=headers,
+        )
+        if not isinstance(assets, list):
+            raise IngestionError("Alpaca assets response is not a list")
+        alpaca_symbols = {
+            str(item.get("symbol", "")).upper().replace(".", "-"): str(item.get("symbol", "")).upper()
+            for item in assets
+            if item.get("symbol")
+        }
+        internal_by_alpaca = {alpaca: internal for internal, alpaca in alpaca_symbols.items()}
+        start = (as_of - timedelta(days=lookback_days)).date().isoformat()
+        errors: list[str] = []
+        bars_stored = 0
+        for offset in range(0, len(symbols), batch_size):
+            batch = symbols[offset : offset + batch_size]
+            try:
+                bars = self._alpaca_bars(
+                    [alpaca_symbols.get(symbol, symbol) for symbol in batch],
+                    start,
+                    as_of,
+                    feed,
+                    headers,
+                    internal_by_alpaca=internal_by_alpaca,
+                )
+                self.store.put_price_bars(bars)
+                bars_stored += len(bars)
+            except IngestionError as exc:
+                errors.append(f"ALPACA_BARS_REFRESH:{batch[0]}..:{exc}")
+        self.store.record_source_health(
+            "ALPACA_BARS_REFRESH",
+            as_of,
+            "COMPLETE" if not errors and bars_stored else "PARTIAL" if bars_stored else "ERROR",
+            100.0 * sum(bool(self.store.bars_as_of(symbol, as_of)) for symbol in symbols) / max(1, len(symbols)),
+            0.0,
+            f"feed={feed.upper()}; symbols={len(symbols)}; bars={bars_stored}; errors={len(errors)}",
+        )
+        return IngestionResult(
+            status="COMPLETE" if not errors else "PARTIAL" if bars_stored else "ERROR",
+            securities_received=0,
+            securities_stored=0,
+            symbols_requested=len(symbols),
+            bars_stored=bars_stored,
+            feed=feed.upper(),
+            errors=tuple(errors),
+        )    
+    
     def import_bundle(self, path: str | Path) -> IngestionResult:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         securities = [self._security(item) for item in payload.get("securities", [])]
