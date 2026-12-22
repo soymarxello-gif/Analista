@@ -8,9 +8,12 @@ from pathlib import Path
 
 from config_loader import load_config
 from institutional.context_advisory import ContextAdvisory
+from institutional.features import DiscoveryEngine
 from institutional.ingestion import IngestionError, InstitutionalIngestor
+from institutional.market_data_engine import load_publication
 from institutional.runtime import InstitutionalRuntime, serialize_signal
 from institutional.store import InstitutionalStore
+from institutional.universe import UniverseBuilder
 
 
 def _ensure_parent_dir(path: str | Path) -> None:
@@ -67,12 +70,36 @@ def _warn_deprecated_flags(args: argparse.Namespace) -> None:
         )
 
 
+def _discovery_candidates(store: InstitutionalStore, as_of: datetime) -> list[str]:
+    """Tickers that pass discovery on the primary (MDE) store, before the Alpaca SIP refresh."""
+    snapshot = UniverseBuilder(store).build(as_of)
+    discovery = DiscoveryEngine()
+    candidates: list[str] = []
+    for member in snapshot.members:
+        bars = store.bars_as_of(member.security.symbol, as_of)
+        try:
+            features = discovery.evaluate(member.security.symbol, bars, as_of)
+        except ValueError:
+            continue
+        if features.eligible:
+            candidates.append(member.security.symbol)
+    return candidates
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Analista institutional swing scanner")
     parser.add_argument("--config", default=None)
     parser.add_argument("--db", default="cache/institutional.db")
     parser.add_argument("--as-of", default=None, help="ISO-8601 point-in-time boundary")
     parser.add_argument("--ingest-live", action="store_true", help="Ingest Nasdaq Trader + Alpaca before scanning")
+    parser.add_argument("--source", choices=("alpaca", "auto", "mde"), default="alpaca")
+    parser.add_argument("--mde-db", default=None, help="Staged market-data-engine SQLite publication")
+    parser.add_argument("--mde-latest-bar-date", default=None, help="Manifest latest_bar_date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--refresh-candidates",
+        action="store_true",
+        help="Hybrid: refresh with Alpaca SIP the tickers that pass discovery",
+    )    
     parser.add_argument("--import-bundle", default=None, help="Import a deterministic institutional JSON bundle")
     parser.add_argument("--symbols", default=None, help="Comma-separated live-ingestion scope; default is full universe")
     parser.add_argument("--json-out", default=None)
@@ -100,6 +127,9 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.source == "mde" and not args.mde_db:
+        parser.error("--mde-db is required with --source mde")
+    
     if args.engine == "legacy":
         _legacy(args)
         return 0
@@ -113,12 +143,31 @@ def main() -> int:
     try:
         ingestion: dict[str, object] | None = None
         ingestor = InstitutionalIngestor(store)
-        if args.import_bundle:
+        source_used: str | None = None
+        if args.source in {"auto", "mde"} and args.mde_db:
+            if not args.mde_latest_bar_date:
+                parser.error("--mde-latest-bar-date is required when using --mde-db")
+            try:
+                counts = load_publication(
+                    args.mde_db, store, latest_bar_date=args.mde_latest_bar_date
+                )
+                ingestion = {"status": "COMPLETE", "source": "MARKET_DATA_ENGINE", **counts}
+                source_used = "mde"
+            except Exception as exc:
+                if args.source == "mde":
+                    raise
+                ingestion = {"status": "MDE_UNAVAILABLE", "error": f"{type(exc).__name__}: {exc}"}
+        if source_used is None and args.import_bundle:
             ingestion = ingestor.import_bundle(args.import_bundle).__dict__
-        if args.ingest_live:
+        if source_used is None and (args.ingest_live or args.source == "alpaca"):
             symbols = [value.strip().upper() for value in args.symbols.split(",")] if args.symbols else None
             ingestion = ingestor.ingest_live(as_of=as_of, symbols=symbols).__dict__
-        result = InstitutionalRuntime(store, configuration=config).run(as_of)
+        if source_used == "mde" and args.refresh_candidates:
+            candidates = _discovery_candidates(store, as_of)
+            if candidates:
+                refresh = ingestor.refresh_bars(candidates, as_of=as_of)
+                ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
+        result = InstitutionalRuntime(store, configuration=config).run(as_of)       
         context_ingestion = None
         if args.ingest_live:
             context_ingestion = ingestor.ingest_context(
