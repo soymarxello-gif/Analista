@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from datetime import datetime, time, timedelta, timezone
+from pathlib import Path
+
+from .models import AssetType, PriceBar, SecurityRecord
+from .store import InstitutionalStore
+
+SOURCE = "MARKET_DATA_ENGINE"
+FEED = "MDE"
+
+
+def _symbol(ticker: str) -> str:
+    return ticker.strip().upper().replace(".", "-")
+
+
+def _asset_type(value: str | None) -> AssetType:
+    return AssetType.ETF if (value or "").strip().lower() == "etf" else AssetType.COMMON_STOCK
+
+
+def _day(value: str) -> datetime:
+    return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+
+
+def _available_at(session: datetime) -> datetime:
+    """Barra diaria disponible tras el cierre: siguiente medianoche UTC (seguro en DST)."""
+    return datetime.combine(session.date() + timedelta(days=1), time.min, tzinfo=timezone.utc)
+
+
+def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
+    close = float(row["close"])
+    adjusted_close = row["adjusted_close"]
+    scale, adjusted = 1.0, False
+    if adjusted_close is not None and close > 0 and float(adjusted_close) > 0:
+        adjusted_close = float(adjusted_close)
+        scale = adjusted_close / close
+        adjusted = True
+    return (
+        float(row["open"]) * scale,
+        float(row["high"]) * scale,
+        float(row["low"]) * scale,
+        float(adjusted_close) if adjusted else close,
+        adjusted,
+    )
+
+
+def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_bar_date: str) -> dict[str, int]:
+    """Carga una publicación MDE ya validada en la store de Analista."""
+    session = _day(latest_bar_date)
+    available_at = _available_at(session)
+    securities = 0
+    bars = 0
+    with closing(sqlite3.connect(Path(db_path).as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+
+        market_caps = {
+            row["ticker"]: row["market_cap"]
+            for row in conn.execute(
+                """
+                SELECT ticker, market_cap FROM fundamentals_snapshot f
+                WHERE market_cap IS NOT NULL AND as_of_date = (
+                    SELECT MAX(as_of_date) FROM fundamentals_snapshot g
+                    WHERE g.ticker = f.ticker AND g.as_of_date <= ?
+                )
+                """,
+                (latest_bar_date,),
+            )
+        }
+
+        records: list[SecurityRecord] = []
+        for row in conn.execute(
+            "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active FROM assets"
+        ):
+            symbol = _symbol(row["ticker"])
+            if not symbol:
+                continue
+            records.append(
+                SecurityRecord(
+                    symbol=symbol,
+                    asset_type=_asset_type(row["asset_type"]),
+                    exchange=(row["exchange"] or "").strip().upper(),
+                    currency=(row["currency"] or "USD").strip().upper(),
+                    active=bool(row["is_active"]),
+                    valid_from=datetime.combine(session.date(), time.min, tzinfo=timezone.utc),
+                    valid_to=None,
+                    available_at=available_at,
+                    market_cap_usd=market_caps.get(row["ticker"]),
+                    sector=row["sector"] or None,
+                    industry=row["industry"] or None,
+                    name=row["name"] or None,
+                    source=SOURCE,
+                )
+            )
+        store.put_security_records(records)
+        securities = len(records)
+
+        batch: list[PriceBar] = []
+        for row in conn.execute(
+            "SELECT ticker, date, open, high, low, close, adjusted_close, volume FROM daily_bars ORDER BY ticker, date"
+        ):
+            o, h, l, c, adjusted = _ohlc(row)
+            if min(o, h, l, c) <= 0 or h < max(o, c, l) or l > min(o, c, h):
+                continue
+            volume = int(round(float(row["volume"] or 0)))
+            if volume < 0:
+                continue
+            batch.append(
+                PriceBar(
+                    symbol=_symbol(row["ticker"]),
+                    session=_day(row["date"]),
+                    open=o, high=h, low=l, close=c,
+                    volume=volume,
+                    available_at=_available_at(_day(row["date"])),
+                    source=SOURCE,
+                    feed=FEED,
+                    adjusted=adjusted,
+                )
+            )
+            if len(batch) >= 10_000:
+                store.put_price_bars(batch)
+                bars += len(batch)
+                batch = []
+        if batch:
+            store.put_price_bars(batch)
+            bars += len(batch)
+
+    return {"securities": securities, "bars": bars}
