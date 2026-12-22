@@ -435,7 +435,8 @@ class InstitutionalIngestor:
             # makes the just-completed atomic batch visible to the scan at that same
             # boundary while still preventing historical runs from seeing the backfill.
             ingested_at = as_of
-            for symbol, rows in payload["bars"].items():
+            for alpaca_symbol, rows in payload["bars"].items():
+                symbol = (internal_by_alpaca or {}).get(alpaca_symbol, alpaca_symbol.replace(".", "-"))
                 for item in rows:
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
                     output.append(
