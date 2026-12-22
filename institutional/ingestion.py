@@ -52,7 +52,7 @@ class HttpJsonClient:
         for attempt in range(attempts):
             try:
                 request = Request(url, headers={"User-Agent": "Analista/1.80 institutional-ingestor", **(headers or {})})
-                with urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed/provider URLs only
+                with urlopen(request, timeout=timeout) as response:  # noqa: S310 # nosec B310 - fixed/provider URLs only
                     body = response.read().decode("utf-8")
                     content_type = response.headers.get("Content-Type", "")
                     return json.loads(body) if "json" in content_type or body.lstrip().startswith(("{", "[")) else body
