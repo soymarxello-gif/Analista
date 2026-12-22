@@ -28,12 +28,10 @@ jobs:
           pip install -r requirements.txt
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
       - name: Gitleaks
-        continue-on-error: true
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Python security lint (bandit)
-        continue-on-error: true
         run: |
           python -m pip install bandit
           bandit -r . -ll --exclude ./android

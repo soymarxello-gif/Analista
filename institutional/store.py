@@ -222,15 +222,13 @@ class InstitutionalStore:
         if start is not None:
             clauses.append("session >= ?")
             params.append(_iso(start))
-        query = f"""
-            WITH ranked AS (
-                SELECT *, ROW_NUMBER() OVER (
-                    PARTITION BY symbol, session ORDER BY available_at DESC
-                ) AS row_number
-                FROM price_bars WHERE {' AND '.join(clauses)}
-            )
-            SELECT * FROM ranked WHERE row_number = 1 ORDER BY session
-        """
+        query = (
+            f"WITH ranked AS ("  # nosec B608 - constant clause fragments; values bound as params
+            f" SELECT *, ROW_NUMBER() OVER ("
+            f" PARTITION BY symbol, session ORDER BY available_at DESC"
+            f" ) AS row_number FROM price_bars WHERE {' AND '.join(clauses)}"
+            f" ) SELECT * FROM ranked WHERE row_number = 1 ORDER BY session"
+        )
         with self._lock:
             rows = self.connection.execute(query, params).fetchall()
         if limit is not None:
@@ -260,7 +258,7 @@ class InstitutionalStore:
         placeholders = ",".join("?" for _ in normalized)
         with self._lock:
             rows = self.connection.execute(
-                f"SELECT symbol, MAX(session) AS session FROM price_bars "
+                f"SELECT symbol, MAX(session) AS session FROM price_bars "  # nosec B608 - placeholders generated from symbol count
                 f"WHERE symbol IN ({placeholders}) GROUP BY symbol",
                 normalized,
             ).fetchall()
@@ -316,7 +314,7 @@ class InstitutionalStore:
         }
         with self._lock:
             return {
-                label: int(self.connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                label: int(self.connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])  # nosec B608 - table from internal constant map
                 for label, table in tables.items()
             }
 
@@ -376,7 +374,7 @@ class InstitutionalStore:
             params.append(source)
         with self._lock:
             rows = self.connection.execute(
-                f"SELECT * FROM context_observations WHERE {' AND '.join(clauses)} "
+                f"SELECT * FROM context_observations WHERE {' AND '.join(clauses)} "  # nosec B608 - constant clauses; values bound
                 "ORDER BY source, series, event_time",
                 params,
             ).fetchall()

@@ -30,7 +30,7 @@ UniqueKeyLoader.add_constructor(
 
 def load_config() -> dict:
     with CONFIG.open("r", encoding="utf-8") as f:
-        return yaml.load(f, Loader=UniqueKeyLoader)
+        return yaml.load(f, Loader=UniqueKeyLoader)  # nosec B506 - UniqueKeyLoader subclasses yaml.SafeLoader
 
 
 def test_config_has_no_duplicate_top_level_keys():
