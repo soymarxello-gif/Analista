@@ -115,10 +115,13 @@ class InstitutionalIngestor:
             raise IngestionError("Alpaca assets response is not a list")
         by_symbol = {record.symbol: record for record in directory_records}
         normalized: list[SecurityRecord] = []
+        alpaca_symbols: dict[str, str] = {}
         for item in assets:
-            symbol = str(item.get("symbol", "")).upper().replace(".", "-")
+            raw_symbol = str(item.get("symbol", "")).upper()
+            symbol = raw_symbol.replace(".", "-")
             if not symbol or not item.get("tradable", False):
                 continue
+            alpaca_symbols[symbol] = raw_symbol
             directory = by_symbol.get(symbol)
             exchange = str(item.get("exchange") or (directory.exchange if directory else "")).upper()
             exchange = {"NASDAQ": "NASDAQ", "NYSE": "NYSE", "AMEX": "AMEX", "ARCA": "ARCA"}.get(exchange, exchange)
@@ -170,6 +173,7 @@ class InstitutionalIngestor:
             or record.market_cap_usd is None
             or record.market_cap_usd >= 1_500_000_000
         ]
+        internal_by_alpaca = {alpaca: internal for internal, alpaca in alpaca_symbols.items()}
         bars_stored = 0
         for offset in range(0, len(requested_symbols), batch_size):
             batch = requested_symbols[offset : offset + batch_size]
@@ -178,7 +182,14 @@ class InstitutionalIngestor:
                 starts = [latest[symbol] + timedelta(seconds=1) for symbol in batch if symbol in latest]
                 start_at = min(starts) if len(starts) == len(batch) else as_of - timedelta(days=max(500, history_sessions * 2))
                 start = start_at.date().isoformat()
-                bars = self._alpaca_bars(batch, start, as_of, feed, headers)
+                bars = self._alpaca_bars(
+                    [alpaca_symbols.get(symbol, symbol) for symbol in batch],
+                    start,
+                    as_of,
+                    feed,
+                    headers,
+                    internal_by_alpaca=internal_by_alpaca,
+                )
                 self.store.put_price_bars(bars)
                 bars_stored += len(bars)
             except IngestionError as exc:
@@ -397,15 +408,19 @@ class InstitutionalIngestor:
         as_of: datetime,
         feed: str,
         headers: dict[str, str],
+        *,
+        internal_by_alpaca: dict[str, str] | None = None,
     ) -> list[PriceBar]:
         output: list[PriceBar] = []
         page_token: str | None = None
+        # SIP sin Algo Trader Plus: `end` debe tener >= 15 min de antigüedad.
+        end_boundary = as_of - timedelta(minutes=16) if feed.strip().lower() == "sip" else as_of
         while True:
             params = {
                 "symbols": ",".join(symbols),
                 "timeframe": "1Day",
                 "start": start,
-                "end": as_of.isoformat(),
+                "end": end_boundary.isoformat(),
                 "limit": 10000,
                 "adjustment": "all",
                 "feed": feed,
@@ -420,18 +435,30 @@ class InstitutionalIngestor:
             # makes the just-completed atomic batch visible to the scan at that same
             # boundary while still preventing historical runs from seeing the backfill.
             ingested_at = as_of
-            for symbol, rows in payload["bars"].items():
+            for alpaca_symbol, rows in payload["bars"].items():
+                symbol = (internal_by_alpaca or {}).get(alpaca_symbol, alpaca_symbol.replace(".", "-"))
                 for item in rows:
+                    open_ = float(item["o"])
+                    high_ = float(item["h"])
+                    low_ = float(item["l"])
+                    close_ = float(item["c"])
+                    volume_ = int(item["v"])
+                    if min(open_, high_, low_, close_) <= 0:
+                        continue
+                    if high_ < max(open_, close_, low_) or low_ > min(open_, close_, high_):
+                        continue
+                    if volume_ < 0:
+                        continue
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
                     output.append(
                         PriceBar(
                             symbol=symbol,
                             session=session,
-                            open=float(item["o"]),
-                            high=float(item["h"]),
-                            low=float(item["l"]),
-                            close=float(item["c"]),
-                            volume=int(item["v"]),
+                            open=open_,
+                            high=high_,
+                            low=low_,
+                            close=close_,
+                            volume=volume_,
                             available_at=ingested_at,
                             source="ALPACA",
                             feed=feed.upper(),
