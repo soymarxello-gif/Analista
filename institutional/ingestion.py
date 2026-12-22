@@ -408,15 +408,19 @@ class InstitutionalIngestor:
         as_of: datetime,
         feed: str,
         headers: dict[str, str],
+        *,
+        internal_by_alpaca: dict[str, str] | None = None,
     ) -> list[PriceBar]:
         output: list[PriceBar] = []
         page_token: str | None = None
+        # SIP sin Algo Trader Plus: `end` debe tener >= 15 min de antigüedad.
+        end_boundary = as_of - timedelta(minutes=16) if feed.strip().lower() == "sip" else as_of
         while True:
             params = {
                 "symbols": ",".join(symbols),
                 "timeframe": "1Day",
                 "start": start,
-                "end": as_of.isoformat(),
+                "end": end_boundary.isoformat(),
                 "limit": 10000,
                 "adjustment": "all",
                 "feed": feed,
