@@ -115,10 +115,13 @@ class InstitutionalIngestor:
             raise IngestionError("Alpaca assets response is not a list")
         by_symbol = {record.symbol: record for record in directory_records}
         normalized: list[SecurityRecord] = []
+        alpaca_symbols: dict[str, str] = {}
         for item in assets:
-            symbol = str(item.get("symbol", "")).upper().replace(".", "-")
+            raw_symbol = str(item.get("symbol", "")).upper()
+            symbol = raw_symbol.replace(".", "-")
             if not symbol or not item.get("tradable", False):
                 continue
+            alpaca_symbols[symbol] = raw_symbol
             directory = by_symbol.get(symbol)
             exchange = str(item.get("exchange") or (directory.exchange if directory else "")).upper()
             exchange = {"NASDAQ": "NASDAQ", "NYSE": "NYSE", "AMEX": "AMEX", "ARCA": "ARCA"}.get(exchange, exchange)
