@@ -1,0 +1,35 @@
+name: Cleanup old runs
+
+on:
+  schedule:
+    - cron: "30 6 * * 0"      # domingos 06:30 UTC
+  workflow_dispatch:
+    inputs:
+      keep_days:
+        description: "Días de historial a conservar"
+        required: false
+        default: "30"
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      KEEP_DAYS: ${{ github.event.inputs.keep_days || '30' }}
+    steps:
+      - name: Delete completed runs older than KEEP_DAYS
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "${KEEP_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+          echo "Cutoff: $cutoff"
+          gh run list --limit 1000 --json databaseId,status,createdAt \
+            | jq -r --arg c "$cutoff" '.[] | select(.status=="completed" and .createdAt < $c) | .databaseId' \
+            | while read -r id; do
+                [ -z "$id" ] && continue
+                echo "Deleting run $id"
+                gh run delete "$id" || echo "FAILED $id"
+              done
