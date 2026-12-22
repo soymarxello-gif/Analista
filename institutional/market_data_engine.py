@@ -101,8 +101,12 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
         for row in conn.execute(
             "SELECT ticker, date, open, high, low, close, adjusted_close, volume FROM daily_bars ORDER BY ticker, date"
         ):
-            o, h, l, c, adjusted = _ohlc(row)
-            if min(o, h, l, c) <= 0 or h < max(o, c, l) or l > min(o, c, h):
+            open_, high_, low_, close_, adjusted = _ohlc(row)
+            if (
+                min(open_, high_, low_, close_) <= 0
+                or high_ < max(open_, close_, low_)
+                or low_ > min(open_, close_, high_)
+            ):
                 continue
             volume = int(round(float(row["volume"] or 0)))
             if volume < 0:
@@ -111,8 +115,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
                 PriceBar(
                     symbol=_symbol(row["ticker"]),
                     session=_day(row["date"]),
-                    open=o, high=h, low=l, close=c,
-                    volume=volume,
+                    open=open_, high=high_, low=low_, close=close_,                    volume=volume,
                     available_at=_available_at(_day(row["date"])),
                     source=SOURCE,
                     feed=FEED,
