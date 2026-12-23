@@ -91,3 +91,37 @@ def test_late_context_ingestion_is_vintaged_and_does_not_claim_missing_oi(monkey
     assert option["payload"]["execution_grade"] is True
     assert option["payload"]["open_interest_available"] is False
     assert option["payload"]["dealer_gamma_claimed"] is False
+
+
+def test_live_ingestion_preserves_existing_security_metadata(monkeypatch):
+    from datetime import timezone
+
+    from institutional.models import AssetType, SecurityRecord
+
+    monkeypatch.setenv("APCA_API_KEY_ID", "key")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", "secret")
+    monkeypatch.setenv("APCA_DATA_FEED", "sip")
+    store = InstitutionalStore()
+    store.put_security_records([
+        SecurityRecord(
+            symbol="AAA",
+            asset_type=AssetType.ETF,
+            exchange="NASDAQ",
+            currency="USD",
+            active=True,
+            valid_from=datetime(2026, 7, 20, 4, tzinfo=timezone.utc),
+            valid_to=None,
+            available_at=datetime(2026, 7, 20, 21, tzinfo=timezone.utc),
+            market_cap_usd=10_000_000_000,
+            sector="Technology",
+            industry="Software",
+            name="AAA Corp",
+            source="MARKET_DATA_ENGINE",
+        )
+    ])
+    InstitutionalIngestor(store, FakeClient()).ingest_live(as_of=NOW)
+    record = next(row for row in store.securities_as_of(NOW) if row.symbol == "AAA")
+    assert record.asset_type == AssetType.ETF
+    assert record.sector == "Technology"
+    assert record.industry == "Software"
+    assert record.market_cap_usd == 10_000_000_000
