@@ -17,11 +17,10 @@ Versión `1.81.0`. El backend institucional es el único flujo productivo. Andro
 - Horizonte: 4 a 21 sesiones.
 - Revisión y ejecución manual.
 - Sin construcción automática de cartera.
-- Fuente operativa: store institucional point-in-time.
-- Acciones: security master Nasdaq Trader/Alpaca y datos SIP cuando están disponibles.
-- Fundamentales e insiders: SEC; macro: FRED/ALFRED; posicionamiento: CFTC/FINRA.
-- Opciones: OPRA para uso operativo.
-- Yahoo Finance queda limitado al modo legacy de investigación; TradingView no se usa como proveedor de datos.
+- Fuente operativa: store institucional point-in-time; publicación Market Data Engine (MDE) como fuente primaria de barras, universo y referencia, con refresco Alpaca SIP de los candidatos que pasan discovery.
+- Security master: MDE (assets); respaldo Nasdaq Trader/Alpaca.
+- Fundamentales: SEC; macro: FRED/ALFRED; opciones: OPRA. CFTC, FINRA y Form 4 no están implementados y se muestran como advertencia.
+- TradingView no se usa como proveedor de datos.
 
 ## Universo
 
@@ -41,8 +40,9 @@ El mínimo de capitalización se aplica a acciones, no a ETF. Una capitalizació
 ## Pipeline
 
 ```text
-Nasdaq Trader + Alpaca Assets + metadata de capitalización declarada
-→ ingestión Alpaca SIP point-in-time
+Publicación Market Data Engine validada (assets + daily_bars + reference_instruments)
+→ carga point-in-time en el store institucional
+→ refresco Alpaca SIP de los candidatos que pasan discovery (híbrido)
 → universo completo elegible, sin top-N
 → discovery RSI6/RSI14 y features técnicas
 → setup y geometría de riesgo
@@ -65,6 +65,7 @@ Nasdaq Trader + Alpaca Assets + metadata de capitalización declarada
 | `LIVE_TRIGGER_PENDING` | Sesión abierta; trigger aún no confirmado | No |
 | `TRIGGER_CONFIRMED` | Trigger confirmado, quote aceptable y R:R suficiente | Revisión manual |
 
+El feed `MDE` no es execution-grade: los candidatos refrescados con Alpaca SIP pueden avanzar a `READY_FOR_NEXT_SESSION`; sin refresco quedan en `DATA_BLOCKED`.
 El cierre del mercado no elimina un setup. La ausencia de macro, fundamentales u opciones se muestra como advertencia y no modifica el score, ranking, estado ni elegibilidad del candidato.
 
 Reglas:
@@ -188,9 +189,13 @@ pip install -r requirements-dev.txt
 ## Ejecución
 
 ```powershell
+# Híbrido (misma ruta que el workflow programado): MDE + refresco Alpaca SIP de candidatos
 $env:APCA_API_KEY_ID="..."
 $env:APCA_API_SECRET_KEY="..."
 $env:APCA_DATA_FEED="sip"
+python run_scanner.py --source auto --mde-db .mde/us_market_5y.db --mde-latest-bar-date 2026-12-22 --refresh-candidates --ingest-live --json-out reports/latest_scan.json
+
+# Solo Alpaca (fallback, sin MDE)
 python run_scanner.py --ingest-live --json-out reports/latest_scan.json
 ```
 
@@ -206,6 +211,7 @@ El acceso desde un teléfono debe publicarse detrás de HTTPS.
 Dashboard:
 
 ```powershell
+# Dashboard legacy (esquema anterior); no es parte del flujo productivo
 streamlit run ui/dashboard.py
 ```
 
