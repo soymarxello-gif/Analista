@@ -208,13 +208,6 @@ uvicorn institutional.api:app --host 0.0.0.0 --port 8000
 
 El acceso desde un teléfono debe publicarse detrás de HTTPS.
 
-Dashboard:
-
-```powershell
-# Dashboard legacy (esquema anterior); no es parte del flujo productivo
-streamlit run ui/dashboard.py
-```
-
 ## Validación
 
 ```powershell
