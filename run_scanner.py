@@ -30,29 +30,6 @@ def _write_json(payload: dict[str, object], path: str | None) -> None:
     print(rendered)
 
 
-def _legacy(args: argparse.Namespace) -> None:
-    """Explicit research-only compatibility path; never selected automatically."""
-    from loguru import logger
-
-    import engine.scanner_engine as scanner_engine
-    from contracts.scan_schema import SCHEMA_VERSION, assert_scan_schema
-    from data.quote_context import normalize_scan_with_quote_context
-    from engine.audit_postprocessor import normalize_scan as postprocess_scan
-    from engine.report_engine import save_reports
-
-    config = load_config(args.config)
-    logger.warning("LEGACY_RESEARCH_ONLY: Yahoo scanner is not the institutional production engine")
-    raw = scanner_engine.run_scan(config, max_candidates=args.max_candidates)
-    if raw.empty:
-        _write_json({"status": "LEGACY_EMPTY", "engine": "legacy_research_only"}, args.json_out)
-        return
-    frame = normalize_scan_with_quote_context(raw, config)
-    frame = postprocess_scan(frame, config)
-    frame["schema_version"] = SCHEMA_VERSION
-    assert_scan_schema(frame)
-    save_reports(frame, config, json_out=args.json_out, csv_out=args.csv_out)
-
-
 def _warn_deprecated_flags(args: argparse.Namespace) -> None:
     active = []
     if args.max_candidates is not None:
@@ -128,8 +105,8 @@ def main() -> int:
 
     if args.source == "mde" and not args.mde_db:
         parser.error("--mde-db is required with --source mde")
-    
-        _warn_deprecated_flags(args)
+
+    _warn_deprecated_flags(args)
 
     as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(timezone.utc)
     config = load_config(args.config)
