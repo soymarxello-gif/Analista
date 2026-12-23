@@ -10,7 +10,7 @@ from config_loader import load_config
 from institutional.context_advisory import ContextAdvisory
 from institutional.features import DiscoveryEngine
 from institutional.ingestion import IngestionError, InstitutionalIngestor
-from institutional.market_data_engine import load_publication
+from institutional.market_data_engine import load_publication, sector_benchmarks
 from institutional.runtime import InstitutionalRuntime, serialize_signal
 from institutional.store import InstitutionalStore
 from institutional.universe import UniverseBuilder
@@ -153,6 +153,9 @@ def main() -> int:
                 )
                 ingestion = {"status": "COMPLETE", "source": "MARKET_DATA_ENGINE", **counts}
                 source_used = "mde"
+                benchmarks = sector_benchmarks(args.mde_db)
+                if benchmarks:
+                    config = {**config, "sector_benchmarks": benchmarks}
             except Exception as exc:
                 if args.source == "mde":
                     raise
