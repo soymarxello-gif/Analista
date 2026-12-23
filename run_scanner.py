@@ -103,9 +103,8 @@ def main() -> int:
     parser.add_argument("--import-bundle", default=None, help="Import a deterministic institutional JSON bundle")
     parser.add_argument("--symbols", default=None, help="Comma-separated live-ingestion scope; default is full universe")
     parser.add_argument("--json-out", default=None)
-    parser.add_argument("--engine", choices=("institutional", "legacy"), default="institutional")
     parser.add_argument(
-        "--max-candidates",
+        "--max-candidates", 
         type=int,
         default=None,
         help="Deprecated legacy-only flag; ignored by the institutional engine",
@@ -130,11 +129,7 @@ def main() -> int:
     if args.source == "mde" and not args.mde_db:
         parser.error("--mde-db is required with --source mde")
     
-    if args.engine == "legacy":
-        _legacy(args)
-        return 0
-
-    _warn_deprecated_flags(args)
+        _warn_deprecated_flags(args)
 
     as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(timezone.utc)
     config = load_config(args.config)
