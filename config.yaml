@@ -17,7 +17,7 @@ trading_profile:
 
 universe:
   mode: "us_listed_common_equities_and_etfs"
-  allowed_exchanges: ["NMS", "NYQ", "ASE", "NAS", "NYE"]
+  allowed_exchanges: ["NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS"]
   allowed_quote_types: ["EQUITY", "ETF"]
   allow_adrs: true
   allow_liquid_foreign_issuers: true
@@ -196,10 +196,13 @@ signals:
   allowed_states: ["VETO", "AVOID", "WATCHLIST", "READY_WAIT_TRIGGER", "TRIGGER_CONFIRMED"]
 
 data_sources:
-  primary: "institutional_point_in_time_store"
-  secondary: []
-  legacy_research_only: ["Yahoo Finance"]
-  cache_ttl_minutes:
++  primary: "institutional_point_in_time_store"
++  secondary: ["market_data_engine_read_only_publication"]
++  legacy_research_only: []
++  market_data_engine:
++    role: "primary_bars_universe_and_reference"
++    distribution_profile: "ANALISTA_READ_ONLY_V1"
++  cache_ttl_minutes:
     fundamentals: 1440
     options: 30
 
@@ -226,8 +229,8 @@ institutional_engine:
     options: "OPRA"
     iex_mode: "degraded_research_only"
   ingestion:
-    security_master: ["NASDAQ_TRADER", "ALPACA_ASSETS"]
-    historical_prices: "ALPACA"
+    security_master: ["MARKET_DATA_ENGINE", "NASDAQ_TRADER", "ALPACA_ASSETS"]
+    historical_prices: "MARKET_DATA_ENGINE+ALPACA_SIP_REFRESH"
     market_cap_file_env: "ANALISTA_MARKET_CAP_FILE"
     missing_market_cap_policy: "include_with_warning_never_invalidate_setup"
     default_history_sessions: 320
