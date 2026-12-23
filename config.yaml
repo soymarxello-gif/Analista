@@ -196,13 +196,13 @@ signals:
   allowed_states: ["VETO", "AVOID", "WATCHLIST", "READY_WAIT_TRIGGER", "TRIGGER_CONFIRMED"]
 
 data_sources:
-+  primary: "institutional_point_in_time_store"
-+  secondary: ["market_data_engine_read_only_publication"]
-+  legacy_research_only: []
-+  market_data_engine:
-+    role: "primary_bars_universe_and_reference"
-+    distribution_profile: "ANALISTA_READ_ONLY_V1"
-+  cache_ttl_minutes:
+  primary: "institutional_point_in_time_store"
+  secondary: ["market_data_engine_read_only_publication"]
+  legacy_research_only: []
+  market_data_engine:
+    role: "primary_bars_universe_and_reference"
+    distribution_profile: "ANALISTA_READ_ONLY_V1"
+  cache_ttl_minutes:
     fundamentals: 1440
     options: 30
 
