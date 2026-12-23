@@ -57,11 +57,18 @@ jobs:
             mde_args=(--source auto --mde-db "$MDE_DB" --mde-latest-bar-date "$MDE_LATEST" --refresh-candidates)
           fi
           python tools/scheduled_scan.py --scheduled-slot "$SCHEDULED_SLOT" --ingest-live $FORCE_ARG "${mde_args[@]}"
+      - name: Render HTML report (optional)
+        if: always()
+        run: |
+          if [ -f reports/latest_scan.json ]; then
+            python tools/render_report.py --input reports/latest_scan.json --output reports/latest_scan.html
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: institutional-scan-${{ github.run_id }}
           path: |
             reports/latest_scan.json
+            reports/latest_scan.html
             cache/institutional.db
           if-no-files-found: error
           retention-days: 7
