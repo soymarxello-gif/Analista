@@ -9,7 +9,7 @@ Scanner avanzado para detectar setups **long-only** de swing trading en acciones
 
 ## Estado funcional
 
-Versión `1.81.0`. El backend institucional es el único flujo productivo. Android funciona como cliente de revisión; el motor Yahoo local solo puede ejecutarse con una opción legacy explícita y nunca actúa como fallback.
+Versión `1.81.0`. El backend institucional es el único flujo productivo. Android funciona como cliente de revisión; el motor Yahoo local quedó retirado del entrypoint y solo sus módulos de validación/paridad se conservan para auditoría.
 
 ## Reglas operativas
 
@@ -201,7 +201,7 @@ $env:ANALISTA_API_TOKEN="token-largo-y-aleatorio"
 uvicorn institutional.api:app --host 0.0.0.0 --port 8000
 ```
 
-El acceso desde un teléfono debe publicarse detrás de HTTPS. El modo legacy se conserva exclusivamente para comparación: `python run_scanner.py --engine legacy`.
+El acceso desde un teléfono debe publicarse detrás de HTTPS.
 
 Dashboard:
 
