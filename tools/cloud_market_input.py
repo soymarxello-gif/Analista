@@ -70,6 +70,7 @@ class Drive:
 
 
 def stage_history(drive, folder, working, expected_date):
+    working = Path(working).resolve()
     manifest_folder = drive.find(folder, "manifests")["id"]
     master = drive.find(folder, "master")["id"]
     manifest_item = drive.find(manifest_folder, "master_manifest.json")
