@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 
-from institutional.market_data_engine import sector_benchmarks
+from institutional.market_data_engine import load_publication, sector_benchmarks
+from institutional.models import AssetType
+from institutional.store import InstitutionalStore
 
 
 def test_sector_benchmarks_reads_reference_instruments(tmp_path):
@@ -18,3 +21,96 @@ def test_sector_benchmarks_reads_reference_instruments(tmp_path):
     conn.close()
 
     assert sector_benchmarks(db) == {"Technology": "XLK"}
+
+
+def _mde_database(path) -> None:
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        CREATE TABLE assets (
+            ticker TEXT, name TEXT, asset_type TEXT, exchange TEXT,
+            sector TEXT, industry TEXT, currency TEXT, is_active INTEGER
+        );
+        CREATE TABLE daily_bars (
+            ticker TEXT, date TEXT, open REAL, high REAL, low REAL,
+            close REAL, adjusted_close REAL, volume REAL
+        );
+        CREATE TABLE fundamentals_snapshot (
+            ticker TEXT, as_of_date TEXT, market_cap REAL
+        );
+        CREATE TABLE reference_instruments (
+            symbol TEXT, reference_type TEXT, canonical_sector TEXT
+        );
+        """
+    )
+    conn.executemany(
+        "INSERT INTO assets VALUES (?,?,?,?,?,?,?,?)",
+        [
+            ("TEST", "Test Corp", "stock", "NASDAQ", "Technology", "Software", "USD", 1),
+            ("BRK.B", "Berkshire Hathaway", "stock", "NYSE", None, None, "USD", 1),
+            ("XLK", "Technology Select Sector SPDR", "etf", "ARCA", "Technology", None, "USD", 1),
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO daily_bars VALUES (?,?,?,?,?,?,?,?)",
+        [
+            ("TEST", "2026-12-21", 100.0, 104.0, 99.0, 102.0, 102.0, 1_000_000),
+            ("TEST", "2026-12-22", 102.0, 106.0, 101.0, 105.0, 105.0, 1_200_000),
+            ("TEST", "2026-12-22", 102.0, 103.0, 105.0, 104.0, 104.0, 10),
+            ("XLK", "2026-12-22", 200.0, 203.0, 199.0, 202.0, 101.0, 500_000),
+            ("BRK.B", "2026-12-22", 400.0, 405.0, 398.0, 404.0, 404.0, 300_000),
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO fundamentals_snapshot VALUES (?,?,?)",
+        [
+            ("TEST", "2026-12-01", 4_000_000_000),
+            ("TEST", "2026-12-20", 5_000_000_000),
+            ("XLK", "2026-12-20", 60_000_000_000),
+        ],
+    )
+    conn.execute("INSERT INTO reference_instruments VALUES ('XLK', 'SECTOR_ETF', 'Technology')")
+    conn.commit()
+    conn.close()
+
+
+def test_load_publication_maps_assets_bars_and_fundamentals(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 23, 14, 20, tzinfo=timezone.utc)
+
+    counts = load_publication(db, store, latest_bar_date="2026-12-22")
+
+    assert counts == {"securities": 3, "bars": 4}
+
+    securities = {record.symbol: record for record in store.securities_as_of(as_of)}
+    assert set(securities) == {"TEST", "BRK-B", "XLK"}
+    assert securities["TEST"].sector == "Technology"
+    assert securities["TEST"].industry == "Software"
+    assert securities["TEST"].market_cap_usd == 5_000_000_000
+    assert securities["TEST"].asset_type == AssetType.COMMON_STOCK
+    assert securities["TEST"].source == "MARKET_DATA_ENGINE"
+    assert securities["BRK-B"].sector is None
+    assert securities["BRK-B"].market_cap_usd is None
+    assert securities["XLK"].asset_type == AssetType.ETF
+    assert securities["XLK"].market_cap_usd == 60_000_000_000
+
+    bars = store.bars_as_of("TEST", as_of)
+    assert [bar.session.date().isoformat() for bar in bars] == ["2026-12-21", "2026-12-22"]
+    assert bars[-1].close == 105.0
+    assert bars[-1].feed == "MDE"
+    assert bars[-1].source == "MARKET_DATA_ENGINE"
+    assert bars[-1].adjusted is True
+
+    xlk = store.bars_as_of("XLK", as_of)
+    assert xlk[-1].close == 101.0
+
+    counts_after = store.table_counts()
+    assert counts_after["securities"] == 3
+    assert counts_after["bars"] == 4
+
+    early = datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc)
+    assert store.securities_as_of(early) == []
+    assert len(store.bars_as_of("TEST", early)) == 1
+    store.close()
