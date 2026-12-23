@@ -164,7 +164,8 @@ class InstitutionalIngestor:
         if symbols:
             requested = {symbol.upper() for symbol in symbols}
             normalized = [record for record in normalized if record.symbol in requested]
-        self.store.put_security_records(normalized)
+        normalized = self._merge_security_metadata(normalized, as_of)
+        self.store.put_security_records(normalized))
 
         requested_symbols = [
             record.symbol
@@ -212,6 +213,42 @@ class InstitutionalIngestor:
             errors=tuple(errors),
         )
 
+    
+    def _merge_security_metadata(
+        self, records: list[SecurityRecord], as_of: datetime
+    ) -> list[SecurityRecord]:
+        """Preserve Market Data Engine metadata when Alpaca refreshes the security master."""
+        existing = {record.symbol: record for record in self.store.securities_as_of(as_of)}
+        merged: list[SecurityRecord] = []
+        for record in records:
+            prior = existing.get(record.symbol)
+            if prior is None:
+                merged.append(record)
+                continue
+            merged.append(
+                SecurityRecord(
+                    symbol=record.symbol,
+                    asset_type=prior.asset_type,
+                    exchange=prior.exchange or record.exchange,
+                    currency=record.currency,
+                    active=record.active,
+                    valid_from=prior.valid_from,
+                    valid_to=None,
+                    available_at=prior.available_at,
+                    market_cap_usd=(
+                        prior.market_cap_usd
+                        if prior.market_cap_usd is not None
+                        else record.market_cap_usd
+                    ),
+                    sector=prior.sector,
+                    industry=prior.industry,
+                    name=prior.name or record.name,
+                    source=record.source,
+                )
+            )
+        return merged
+
+    
     def refresh_bars(
         self,
         symbols: list[str],
