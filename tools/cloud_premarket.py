@@ -1,13 +1,17 @@
 """Run the audited scanner and produce the desk's premarket report."""
 
-import hashlib
+import argparse
 import json
-import re
-import shutil
-import sqlite3
-import zipfile
-from contextlib import closing
+import os
+import smtplib
+import ssl
+import subprocess
+import sys
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
