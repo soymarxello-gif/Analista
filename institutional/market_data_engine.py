@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .models import AssetType, PriceBar, SecurityRecord
 from .store import InstitutionalStore
 
 SOURCE = "MARKET_DATA_ENGINE"
 FEED = "MDE"
+NEW_YORK_TZ = ZoneInfo("America/New_York")
 
 
 def _symbol(ticker: str) -> str:
@@ -20,13 +22,13 @@ def _asset_type(value: str | None) -> AssetType:
     return AssetType.ETF if (value or "").strip().lower() == "etf" else AssetType.COMMON_STOCK
 
 
-def _day(value: str) -> datetime:
-    return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+def _session(value: str) -> datetime:
+    return datetime.combine(date.fromisoformat(value), time.min, tzinfo=NEW_YORK_TZ)
 
 
 def _available_at(session: datetime) -> datetime:
-    """Barra diaria disponible tras el cierre: siguiente medianoche UTC (seguro en DST)."""
-    return datetime.combine(session.date() + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    """Barra diaria disponible tras el cierre de Nueva York (17:00 ET)."""
+    return datetime.combine(session.date(), time(17, 0), tzinfo=NEW_YORK_TZ)
 
 
 def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
@@ -48,7 +50,7 @@ def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
 
 def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_bar_date: str) -> dict[str, int]:
     """Carga una publicación MDE ya validada en la store de Analista."""
-    session = _day(latest_bar_date)
+    session = _session(latest_bar_date)
     available_at = _available_at(session)
     securities = 0
     bars = 0
@@ -84,7 +86,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
                     exchange=(row["exchange"] or "").strip().upper(),
                     currency=(row["currency"] or "USD").strip().upper(),
                     active=bool(row["is_active"]),
-                    valid_from=datetime.combine(session.date(), time.min, tzinfo=timezone.utc),
+                    valid_from=session,
                     valid_to=None,
                     available_at=available_at,
                     market_cap_usd=market_caps.get(row["ticker"]),
@@ -114,9 +116,9 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             batch.append(
                 PriceBar(
                     symbol=_symbol(row["ticker"]),
-                    session=_day(row["date"]),
-                    open=open_, high=high_, low=low_, close=close_,                    volume=volume,
-                    available_at=_available_at(_day(row["date"])),
+                    session=_session(row["date"]),
+                    open=open_, high=high_, low=low_, close=close_, volume=volume,
+                    available_at=_available_at(_session(row["date"])),
                     source=SOURCE,
                     feed=FEED,
                     adjusted=adjusted,

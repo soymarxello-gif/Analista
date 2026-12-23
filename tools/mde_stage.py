@@ -18,7 +18,10 @@ from tools.cloud_market_input import Drive, stage_history  # noqa: E402
 
 
 def expected_close() -> str:
-    today = pd.Timestamp(datetime.now(NEW_YORK_TZ).date())
+    now = pd.Timestamp(datetime.now(NEW_YORK_TZ))
+    today = pd.Timestamp(now.date())
+    if XNYS.is_session(today) and now >= XNYS.session_close(today).tz_convert(NEW_YORK_TZ):
+        return today.date().isoformat()
     return XNYS.previous_session(today).date().isoformat()
 
 
