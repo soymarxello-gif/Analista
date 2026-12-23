@@ -165,7 +165,7 @@ class InstitutionalIngestor:
             requested = {symbol.upper() for symbol in symbols}
             normalized = [record for record in normalized if record.symbol in requested]
         normalized = self._merge_security_metadata(normalized, as_of)
-        self.store.put_security_records(normalized))
+        self.store.put_security_records(normalized)
 
         requested_symbols = [
             record.symbol
