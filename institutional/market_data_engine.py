@@ -54,7 +54,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
     available_at = _available_at(session)
     securities = 0
     bars = 0
-    with closing(sqlite3.connect(Path(db_path).as_uri() + "?mode=ro", uri=True)) as conn:
+    with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA query_only=ON")
 
