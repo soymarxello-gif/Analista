@@ -77,6 +77,8 @@ TRIGGER_CONFIRMED  => trigger_confirmed == true
 DATA_BLOCKED       => required_data_status in {UNAVAILABLE, STALE, ERROR}
 ```
 
+> **Nota:** Las secciones `Calidad de cotización`, `Niveles operativos`, `Scores`, `Auditoría de ranking` y `Perfil de riesgo` describen el esquema del motor legacy, conservado solo para validadores y paridad. No son el esquema de salida del motor institucional.
+
 ## Calidad de cotización
 
 `quote_status`:
@@ -217,7 +219,7 @@ pytest
 ruff check .
 ```
 
-Los tests P0 cubren filtros duros, quotes inválidos, semántica de señales, `NO_VALID_SETUP`, niveles accionables, desactivación de `BUY_SETUP_ACTIVE`, opciones desconocidas y ranking auditado.
+Los tests cubren el motor institucional (store point-in-time, universo, discovery, decisión, MDE, ingesta, API). Los validadores de CI conservan además la paridad y la semántica de los módulos legacy (indicadores, esquema, ranking auditado).
 
 ## Limitaciones
 
