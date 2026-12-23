@@ -82,7 +82,7 @@ def main() -> None:
         assert store.table_counts()["shadow_runs"] == 1
         store.close()
     entrypoint = (ROOT / "run_scanner.py").read_text(encoding="utf-8")
-    assert 'default="institutional"' in entrypoint
+    assert "--engine" not in entrypoint
     assert "runLegacyResearchScan" not in entrypoint
     print("OK institutional production path: ingestion/store -> discovery -> lifecycle -> signal -> shadow")
 
