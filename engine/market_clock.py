@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import exchange_calendars as xcals
@@ -34,6 +34,7 @@ def evaluate_scheduled_slot(
     *,
     target_hour: int = 9,
     target_minute: int = 20,
+    max_delay_minutes: int | None = 30,
 ) -> ScheduledGate:
     now = (now_utc or datetime.now(UTC)).astimezone(UTC)
     market_day = now.astimezone(NEW_YORK_TZ).date()
@@ -44,4 +45,6 @@ def evaluate_scheduled_slot(
     expected_slot = f"{target_utc.minute} {target_utc.hour} * * 1-5"
     if slot and slot.strip() != expected_slot:
         return ScheduledGate(False, "inactive_dst_slot", market_day.isoformat(), target.isoformat())
+    if max_delay_minutes is not None and now > target_utc + timedelta(minutes=max_delay_minutes):
+        return ScheduledGate(False, "outside_window", market_day.isoformat(), target.isoformat())
     return ScheduledGate(True, "scheduled_nyse_premarket_run", market_day.isoformat(), target.isoformat())
