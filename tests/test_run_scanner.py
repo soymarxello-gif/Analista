@@ -120,3 +120,4 @@ def test_auto_source_falls_back_to_alpaca_when_mde_is_unavailable(tmp_path, monk
     assert calls, "alpaca fallback was not invoked"
     assert payload["ingestion"]["feed"] == "SIP"
     assert payload["ingestion"]["status"] == "COMPLETE"
+    assert payload["ingestion"]["mde"]["status"] == "MDE_UNAVAILABLE"
