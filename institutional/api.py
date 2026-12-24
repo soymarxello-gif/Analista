@@ -5,6 +5,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -12,7 +13,8 @@ from pydantic import BaseModel, Field
 from .context_advisory import ContextAdvisory
 from .ingestion import IngestionError, InstitutionalIngestor
 from .providers import ProviderPolicy
-from .runtime import InstitutionalRuntime, serialize_signal
+from .market_data_engine import load_publication, sector_benchmarks
+from .runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from .store import InstitutionalStore
 from .universe import UniverseBuilder
 
@@ -20,6 +22,10 @@ from .universe import UniverseBuilder
 class RunRequest(BaseModel):
     as_of: datetime | None = None
     refresh: bool = True
+    source: Literal["alpaca", "auto", "mde"] = "alpaca"
+    mde_db: str | None = None
+    mde_latest_bar_date: str | None = None
+    refresh_candidates: bool = False
 
 
 class IngestRequest(BaseModel):
@@ -87,18 +93,42 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
     def run(request: RunRequest) -> dict[str, object]:
         from config_loader import load_config
 
+        configuration = load_config()
         effective_as_of = (request.as_of or datetime.now(timezone.utc)).astimezone(timezone.utc)
-        ingestion = None
-        if request.refresh:
+        ingestion: dict[str, object] | None = None
+        source_used: str | None = None
+        ingestor = InstitutionalIngestor(store)
+        if request.source in {"auto", "mde"} and request.mde_db:
+            if not request.mde_latest_bar_date:
+                raise HTTPException(422, "mde_latest_bar_date is required with mde_db")
             try:
-                ingestion = InstitutionalIngestor(store).ingest_live(as_of=effective_as_of).__dict__
+                counts = load_publication(
+                    request.mde_db, store, latest_bar_date=request.mde_latest_bar_date
+                )
+                ingestion = {"status": "COMPLETE", "source": "MARKET_DATA_ENGINE", **counts}
+                source_used = "mde"
+                benchmarks = sector_benchmarks(request.mde_db)
+                if benchmarks:
+                    configuration = {**configuration, "sector_benchmarks": benchmarks}
+            except Exception as exc:
+                if request.source == "mde":
+                    raise HTTPException(503, f"market data engine publication failed: {exc}") from exc
+                ingestion = {"status": "MDE_UNAVAILABLE", "error": f"{type(exc).__name__}: {exc}"}
+        if source_used is None and request.refresh:
+            try:
+                ingestion = ingestor.ingest_live(as_of=effective_as_of).__dict__
             except IngestionError as exc:
                 raise HTTPException(503, f"institutional refresh failed; stale fallback prohibited: {exc}") from exc
-        runtime_result = InstitutionalRuntime(store, configuration=load_config()).run(effective_as_of)
+        if source_used == "mde" and request.refresh_candidates:
+            candidates = discovery_candidates(store, effective_as_of)
+            if candidates:
+                refresh = ingestor.refresh_bars(candidates, as_of=effective_as_of)
+                ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
+        runtime_result = InstitutionalRuntime(store, configuration=configuration).run(effective_as_of)
         context_ingestion = None
         if request.refresh:
             symbols = [signal.symbol for signal in runtime_result.signals]
-            context_ingestion = InstitutionalIngestor(store).ingest_context(
+            context_ingestion = ingestor.ingest_context(
                 symbols, as_of=effective_as_of
             ).__dict__
         annotated = ContextAdvisory(store).annotate(runtime_result.signals, effective_as_of)
@@ -108,7 +138,7 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
         result["context_ingestion"] = context_ingestion
         result["selection_policy"] = "TECHNICAL_SETUP_ONLY_CONTEXT_ADVISORY"
         return result
-
+        
     @app.get("/v1/universe", dependencies=[Depends(authorize)])
     def universe(as_of: datetime = Query(...)) -> dict[str, object]:
         if as_of.tzinfo is None or as_of.utcoffset() is None:
@@ -158,4 +188,13 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
     return app
 
 
-app = create_app()
+_APP: FastAPI | None = None
+
+
+def __getattr__(name: str) -> FastAPI:
+    global _APP
+    if name != "app":
+        raise AttributeError(name)
+    if _APP is None:
+        _APP = create_app()
+    return _APP
