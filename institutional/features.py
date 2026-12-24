@@ -27,6 +27,8 @@ class DiscoveryFeatures:
     eligible: bool
     reasons: tuple[str, ...]
     feature_hash: str
+    market_rs63_pct: float | None = None
+    sector_rs63_pct: float | None = None
 
 
 def ema(values: list[float], period: int) -> float:
@@ -81,8 +83,8 @@ class DiscoveryEngine:
         bars: list[PriceBar],
         as_of: datetime,
         *,
-        market_bars: list[PriceBar] | None = None,
-        sector_bars: list[PriceBar] | None = None,
+        market_rs63 = relative_return(closes, [bar.close for bar in market_bars or []], 63)
+        sector_rs63 = relative_return(closes, [bar.close for bar in sector_bars or []], 63)
     ) -> DiscoveryFeatures:
         if len(bars) < 220:
             raise ValueError("at least 220 point-in-time bars are required")
@@ -124,8 +126,8 @@ class DiscoveryEngine:
                 f"{rsi14:.8f}",
                 f"{relative_volume:.8f}",
                 weekly_trend,
-                "NONE" if market_rs is None else f"{market_rs:.8f}",
-                "NONE" if sector_rs is None else f"{sector_rs:.8f}",
+               "NONE" if market_rs63 is None else f"{market_rs63:.8f}",
+               "NONE" if sector_rs63 is None else f"{sector_rs63:.8f}",
             ]
         )
         return DiscoveryFeatures(
@@ -139,8 +141,8 @@ class DiscoveryEngine:
             ema200=ema(closes, 200),
             relative_volume20=relative_volume,
             weekly_trend=weekly_trend,
-            market_rs20_pct=market_rs,
-            sector_rs20_pct=sector_rs,
+            market_rs63_pct=market_rs63,
+            sector_rs63_pct=sector_rs63,
             eligible=not any(reason in reasons for reason in ("rsi14_outside_25_65", "rsi6_not_above_rsi14")),
             reasons=tuple(reasons),
             feature_hash=sha256(canonical.encode()).hexdigest(),
