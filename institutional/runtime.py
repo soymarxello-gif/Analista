@@ -12,6 +12,7 @@ from .features import DiscoveryEngine, DiscoveryFeatures, ema
 from .models import DataStatus, PriceBar, SignalEvent
 from .outcomes import OutcomeEvaluator
 from .regime import MarketRegime, MarketRegimeEngine
+from .sector_rotation import SectorRotationEngine, SectorStrength
 from .setups import assess_setup
 from .source_adapters import validate_market_feed
 from .store import InstitutionalStore
@@ -97,6 +98,8 @@ class InstitutionalRuntime:
         as_of = (as_of or started).astimezone(timezone.utc)
         snapshot = self.universe_builder.build(as_of)
         regime = MarketRegimeEngine().evaluate(self.store, as_of)
+        rotation = SectorRotationEngine().evaluate(self.store, snapshot, as_of)
+        rotation_by_sector = {item.sector: item for item in rotation}
         configuration_hash = self._hash(self.configuration)
         universe_hash = self._universe_hash(snapshot)
         run_id = f"{as_of:%Y%m%dT%H%M%SZ}-{universe_hash[:10]}"
@@ -126,6 +129,7 @@ class InstitutionalRuntime:
                     bars,
                     features,
                     regime,
+                    rotation_by_sector.get(member.security.sector or ""),
                     as_of,
                     configuration_hash,
                     universe_hash,
@@ -202,6 +206,7 @@ class InstitutionalRuntime:
         bars: list[PriceBar],
         features: DiscoveryFeatures,
         regime: MarketRegime,
+        sector_strength: SectorStrength | None,
         as_of: datetime,
         configuration_hash: str,
         universe_hash: str,
@@ -222,6 +227,7 @@ class InstitutionalRuntime:
             assessment.pullback,
             assessment.volatility_contraction,
             assessment.extended,
+            sector_strength.score if sector_strength else None,
         )
         trigger = max(bars[-1].high, prior_resistance) * 1.001
         stop = min(trigger - atr, recent_low)
@@ -241,6 +247,10 @@ class InstitutionalRuntime:
         window = bars[-14:]
         stochastic = 100.0 * (closes[-1] - min(bar.low for bar in window)) / max(
             1e-12, max(bar.high for bar in window) - min(bar.low for bar in window)
+        )
+        extended_rs63 = any(
+            value is not None and value > 40.0
+            for value in (features.market_rs63_pct, features.sector_rs63_pct)
         )
         decision = self.decision.decide(
             DecisionInput(
@@ -317,6 +327,7 @@ class InstitutionalRuntime:
         pullback: bool,
         volatility_contraction: bool = False,
         extended: bool = False,
+        sector_score: float | None = None,
     ) -> float:
         score = 45.0
         maximum = 100.0
@@ -337,8 +348,21 @@ class InstitutionalRuntime:
             maximum -= 8.0
         elif features.market_rs20_pct > 0:
             score += 8.0
+        for value in (features.market_rs63_pct, features.sector_rs63_pct):
+            if value is None:
+                maximum -= 4.0
+            elif value > 40.0:
+                continue
+            elif value >= 5.0:
+                score += 4.0
+            elif value > 0.0:
+                score += 2.0
+        if sector_score is None:
+            maximum -= 4.0
+        elif sector_score >= 0.70:
+            score += 4.0
         return round(min(100.0, max(0.0, score) * 100.0 / maximum), 4)
-
+        
     def _sector_bars(self, sector: str | None, as_of: datetime) -> list[PriceBar] | None:
         mapping = self.configuration.get("sector_benchmarks", {})
         if not isinstance(mapping, dict) or not sector:
