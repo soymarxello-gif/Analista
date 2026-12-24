@@ -35,6 +35,7 @@ class RunResult:
     errors: tuple[dict[str, str], ...]
     configuration_hash: str
     universe_hash: str
+    market_regime: dict[str, object] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -188,9 +189,6 @@ class InstitutionalRuntime:
             errors=tuple(errors),
             configuration_hash=configuration_hash,
             universe_hash=universe_hash,
-            configuration_hash: str
-            universe_hash: str
-            market_regime: dict[str, object] = field(default_factory=dict)
             market_regime=regime.to_dict(),
         )
 
