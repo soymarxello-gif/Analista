@@ -194,7 +194,7 @@ class InstitutionalRuntime:
             market_regime=regime.to_dict(),
         )
 
-    def _signal(
+def _signal(
         self,
         sector: str | None,
         eligibility_warnings: tuple[str, ...],
