@@ -51,7 +51,7 @@ jobs:
         run: |
           python - <<'PY'
           import importlib.metadata as md
-          for name in ("yfinance", "pandas", "numpy", "PyYAML", "streamlit", "plotly", "loguru", "python-dateutil", "pytz", "exchange-calendars", "fastapi", "uvicorn", "pytest", "ruff"):
+          for name in ("pandas", "numpy", "PyYAML", "python-dateutil", "pytz", "exchange-calendars", "fastapi", "uvicorn", "pytest", "ruff"):
               try:
                   print(f"{name}=={md.version(name)}")
               except md.PackageNotFoundError:
