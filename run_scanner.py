@@ -118,7 +118,8 @@ def main() -> int:
             ingestion = ingestor.import_bundle(args.import_bundle).__dict__
         if source_used is None and (args.ingest_live or args.source == "alpaca"):
             symbols = [value.strip().upper() for value in args.symbols.split(",")] if args.symbols else None
-            ingestion = ingestor.ingest_live(as_of=as_of, symbols=symbols).__dict__
+            fallback = ingestor.ingest_live(as_of=as_of, symbols=symbols).__dict__
+            ingestion = {**fallback, "mde": ingestion} if ingestion is not None else fallback
         if source_used == "mde" and args.refresh_candidates:
             candidates = discovery_candidates(store, as_of)
             if candidates:
