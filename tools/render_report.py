@@ -98,9 +98,9 @@ def render(payload: dict[str, object]) -> str:
         f"<style>{STYLE}</style>\n</head>\n<body>\n"
         "<h1>Analista · Institutional scan</h1>\n"
         f'<div class="meta">run_id <code>{_cell(payload.get("run_id"))}</code> · '
-        f"{_regime_section(payload)}"
         f"status <code>{_cell(payload.get('status'))}</code> · "
         f'inicio <code>{_cell(payload.get("started_at"))}</code></div>\n'
+        f"{_regime_section(payload)}"
         "<table>\n"
         f"<tr><th>universe_count</th><td>{_cell(payload.get('universe_count'))}</td></tr>\n"
         f"<tr><th>discovery_count</th><td>{_cell(payload.get('discovery_count'))}</td></tr>\n"
