@@ -65,10 +65,9 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: institutional-scan-${{ github.run_id }}
+          name: institutional-report-${{ github.run_id }}
           path: |
             reports/latest_scan.json
             reports/latest_scan.html
-            cache/institutional.db
           if-no-files-found: error
           retention-days: 7
