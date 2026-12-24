@@ -72,7 +72,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         or "sin datos"
     )
 
-        subject = f"Analista | Scan {session} | {report_status} | {len(signals)} señales"
+    subject = f"Analista | Scan {session} | {report_status} | {len(signals)} señales"
 
     lines = [
         f"Estado del informe: {report_detail}",
