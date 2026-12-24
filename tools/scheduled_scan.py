@@ -26,12 +26,14 @@ def main() -> int:
     parser.add_argument("--json-out", default=None)
     parser.add_argument("--target-hour", type=int, default=8)
     parser.add_argument("--target-minute", type=int, default=0)
+    parser.add_argument("--max-delay-minutes", type=int, default=30)
     args = parser.parse_args()
     gate = evaluate_scheduled_slot(args.scheduled_slot)
     gate = evaluate_scheduled_slot(
         args.scheduled_slot,
         target_hour=args.target_hour,
         target_minute=args.target_minute,
+        max_delay_minutes=args.max_delay_minutes,
     )
     print(f"NYSE schedule gate: run={gate.should_run} reason={gate.reason} target={gate.scheduled_for_et}")
     if not gate.should_run and not args.force:
