@@ -38,6 +38,7 @@ class RunResult:
     configuration_hash: str
     universe_hash: str
     market_regime: dict[str, object] = field(default_factory=dict)
+    sector_rotation: tuple[dict[str, object], ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         return {
