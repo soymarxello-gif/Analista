@@ -13,7 +13,7 @@ from engine.market_clock import evaluate_scheduled_slot
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Analista once at 09:20 America/New_York")
+    parser = argparse.ArgumentParser(description="Run Analista once at 08:00 America/New_York")
     parser.add_argument("--scheduled-slot", default=None)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--config", default=None)
@@ -22,9 +22,17 @@ def main() -> int:
     parser.add_argument("--mde-db", default=None)
     parser.add_argument("--mde-latest-bar-date", default=None)
     parser.add_argument("--refresh-candidates", action="store_true")
-    parser.add_argument("--json-out", default=None)    
+    parser.add_argument("--json-out", default=None)
+    parser.add_argument("--json-out", default=None)
+    parser.add_argument("--target-hour", type=int, default=8)
+    parser.add_argument("--target-minute", type=int, default=0)
     args = parser.parse_args()
     gate = evaluate_scheduled_slot(args.scheduled_slot)
+    gate = evaluate_scheduled_slot(
+        args.scheduled_slot,
+        target_hour=args.target_hour,
+        target_minute=args.target_minute,
+    )
     print(f"NYSE schedule gate: run={gate.should_run} reason={gate.reason} target={gate.scheduled_for_et}")
     if not gate.should_run and not args.force:
         return 0
