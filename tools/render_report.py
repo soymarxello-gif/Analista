@@ -77,6 +77,20 @@ def _regime_section(payload: dict[str, object]) -> str:
     )
 
 
+def _report_section(payload: dict[str, object]) -> str:
+    report = payload.get("report") or {}
+    if not isinstance(report, dict) or not report:
+        return ""
+    warnings = "; ".join(str(item) for item in report.get("warnings") or [])
+    stage = report.get("failure_stage")
+    stage_text = f" · etapa: {_cell(stage)}" if stage else ""
+    warning_text = f" · avisos: {_cell(warnings)}" if warnings else ""
+    return (
+        "<h2>Estado del informe</h2>\n"
+        f"<p><strong>{_cell(report.get('status'))}</strong>{stage_text}{warning_text}</p>\n"
+    )
+
+
 def render(payload: dict[str, object]) -> str:
     signals = list(payload.get("signals") or [])
     funnel = payload.get("funnel") or {}
@@ -120,6 +134,7 @@ def render(payload: dict[str, object]) -> str:
         f"<title>Analista · {_cell(payload.get('run_id'))}</title>\n"
         f"<style>{STYLE}</style>\n</head>\n<body>\n"
         "<h1>Analista · Institutional scan</h1>\n"
+        f"{_report_section(payload)}"
         f'<div class="meta">run_id <code>{_cell(payload.get("run_id"))}</code> · '
         f"status <code>{_cell(payload.get('status'))}</code> · "
         f'inicio <code>{_cell(payload.get("started_at"))}</code></div>\n'
