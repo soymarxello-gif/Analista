@@ -63,6 +63,22 @@ jobs:
           if [ -f reports/latest_scan.json ]; then
             python tools/render_report.py --input reports/latest_scan.json --output reports/latest_scan.html
           fi
+      - name: Email report (optional)
+        if: always()
+        continue-on-error: true
+        env:
+          ANALISTA_REPORT_EMAIL: ${{ secrets.ANALISTA_REPORT_EMAIL }}
+          ANALISTA_SMTP_USER: ${{ secrets.ANALISTA_SMTP_USER }}
+          ANALISTA_SMTP_PASSWORD: ${{ secrets.ANALISTA_SMTP_PASSWORD }}
+          ANALISTA_SMTP_HOST: ${{ vars.ANALISTA_SMTP_HOST }}
+          ANALISTA_SMTP_PORT: ${{ vars.ANALISTA_SMTP_PORT }}
+          ANALISTA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -f reports/latest_scan.json ] && [ -n "$ANALISTA_SMTP_USER" ] && [ -n "$ANALISTA_REPORT_EMAIL" ]; then
+            python tools/email_report.py --input reports/latest_scan.json
+          else
+            echo "Email skipped: missing report or SMTP secrets"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: institutional-report-${{ github.run_id }}
