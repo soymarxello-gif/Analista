@@ -27,11 +27,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt -r requirements-cloud.txt
-      - uses: actions/cache@v4
-        with:
-          path: cache/institutional.db
-          key: institutional-store-${{ github.run_id }}
-          restore-keys: institutional-store-
       - name: Require institutional market-data credentials
         run: test -n "$APCA_API_KEY_ID" && test -n "$APCA_API_SECRET_KEY"
       - name: Stage Market Data Engine publication (optional)
