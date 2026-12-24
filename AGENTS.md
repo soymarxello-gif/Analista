@@ -40,12 +40,13 @@ institutional/                 # motor institucional (única ruta productiva)
   providers.py / source_adapters.py # contratos de fuentes y parsers
   baseline.py / shadow.py      # baseline reproducible / shadow lock
   api.py                       # FastAPI (ingesta, runs, lecturas autenticadas)
-engine/market_clock.py         # ÚNICO archivo de engine/ que se conserva (XNYS/gate 09:20 ET)
+engine/market_clock.py         # ÚNICO archivo de engine/ que se conserva (XNYS/gate 08:00 ET, session_open)
 tools/
   mde_stage.py                 # descarga y valida la publicación MDE desde Drive
   cloud_market_input.py        # Drive + stage_history (verificación SHA, quick_check, max(date))
-  scheduled_scan.py            # gate de horario + llama a run_scanner
-  render_report.py             # JSON del scan → HTML autocontenido
+  scheduled_scan.py            # gate 08:00 ET + deadline de apertura + llama a run_scanner
+  render_report.py             # JSON del scan → HTML autocontenido (estado, régimen, rotación)
+  email_report.py              # correo HTML+texto del scan (SMTP)
   validate_project.py / validate_repository_hygiene.py
   validate_market_clock.py / validate_institutional_engine.py
   quick_check.py / export_institutional_baseline.py
@@ -104,6 +105,10 @@ Flags vigentes de `run_scanner.py`: `--config`, `--db`, `--as-of`, `--ingest-liv
 - Sesión MDE: medianoche NY (`_session`); disponibilidad: **17:00 ET** (`_available_at`).
 - El gate del scan usa `engine/market_clock.py`: objetivo 08:00 ET en sesión XNYS
   (crons UTC `0 12 * * 1-5` para EDT y `0 13 * * 1-5` para EST).
+- Gate: objetivo 08:00 ET con tolerancia `max_delay_minutes=30` (`outside_window`);
+  `--force` (workflow_dispatch) lo ignora.
+- Deadline: si el run (sin `--force`) termina con la sesión XNYS ya abierta (≥ 09:30 ET),
+  `scheduled_scan.py` devuelve 1 ("Report missed the opening deadline").
 - `--as-of` debe ser ISO-8601 con zona horaria.
 
 ## 5. Invariantes que NO se deben romper
@@ -132,6 +137,17 @@ Flags vigentes de `run_scanner.py`: `--config`, `--db`, `--as-of`, `--ingest-liv
     `docs/IMPLEMENTATION_STATUS.md`, reglas de promoción).
 11. **API**: todo `/v1/*` exige `Authorization: Bearer <ANALISTA_API_TOKEN>`.
     Importar `institutional.api` no debe abrir la DB (app perezosa vía `__getattr__`).
+12. **Setups y calidad** (`institutional/setups.py` + `runtime._setup_quality`):
+    - BREAKOUT: `close ≥ 0.995×máx(high 20 previas)` y `RVOL20 ≥ 1.0` (+12 si ≥1.3, +8 si 1.0–1.3).
+    - PULLBACK: `close > EMA50`, `EMA20 > EMA50`, `|close − EMA20| ≤ 1.0×ATR14`.
+    - MOMENTUM_RECLAIM: cruce real (`prev_close ≤ prev_EMA20` y `close > EMA20`) y `RVOL ≥ 1.0`.
+    - VCP: `ATR5/ATR20 ≤ 0.75` → +6 (solo breakout/pullback).
+    - Sobre-extensión: `(close − EMA20)/ATR14 > 2.5` → −8 y razón `extended_from_ema20`.
+    - RS63: ≥+5% → +4; 0..+5% → +2; >40% → sin bono + `extended_rs63`.
+    - Sector: bonus +4 si `score ≥ 0.70` (rotación 0.30·ret5 + 0.30·ret21 + 0.40·breadth, MIN_ASSETS=5).
+    - Sin setup → `NO_VALID_SETUP` → `SETUP_DISCOVERED` (no `READY`).
+13. **Régimen y rotación son informativos**: nunca filtran, penalizan ni bloquean.
+    El informe abre con `payload["report"]` (PASS/WARN/FAIL, `failure_stage`, `warnings`).
 
 ## 6. Tests y CI
 
@@ -141,6 +157,9 @@ Flags vigentes de `run_scanner.py`: `--config`, `--db`, `--as-of`, `--ingest-liv
   `options_flow.weights`=1; `discovery_filters` exacto; `feeds` exacto).
 - `test_institutional_*` — store/universe, features/decision, ingestion, runtime,
   outcomes/walk-forward, providers/shadow, sources/baseline, API.
+- `test_institutional_regime.py`, `test_institutional_setups.py`,
+  `test_institutional_sector_rotation.py`, `test_institutional_reporting.py`.
+- `test_email_report.py` (asunto/texto/HTML y escape).
 - `test_market_data_engine.py` — `load_publication` y `sector_benchmarks` con mini-DB.
 - `test_run_scanner.py` — híbrido MDE y fallback Alpaca.
 - `test_render_report.py` — HTML y escape de valores.
@@ -220,6 +239,8 @@ No commitear: `reports/`, `cache/`, `logs/`, `.mde/`, `cloud-output/`, `audit-ou
   `feeds`; no cambiarlos sin actualizar el test y la documentación.
 - `engine/market_clock.py` sigue siendo dependencia de `scheduled_scan.py`,
   `mde_stage.py` y `validate_market_clock.py`: no borrarlo.
+- `institutional/reporting.py` debe vivir en `institutional/` (no en una carpeta anidada).
+- El gate objetivo cambió a 08:00 ET (crons `0 12 * * 1-5` EDT y `0 13 * * 1-5` EST).
 
 ## 13. Checklist antes de commitear
 
