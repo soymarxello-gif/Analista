@@ -26,7 +26,11 @@ institutional/                 # motor institucional (única ruta productiva)
   store.py                     # store SQLite point-in-time (tablas + as_of)
   models.py                    # dataclasses validadas (SecurityRecord, PriceBar, SignalEvent…)
   universe.py                  # UniversePolicy + UniverseBuilder (filtros)
-  features.py                  # DiscoveryEngine: RSI6/14, EMA20/50/200, RVOL20, weekly trend, RS20
+  features.py                  # DiscoveryEngine: RSI6/14, EMA20/50/200, RVOL20 (mediana, cap 3), weekly trend, RS20 y RS63
+  setups.py                    # SetupEngine: BREAKOUT/PULLBACK/MOMENTUM_RECLAIM/NO_VALID_SETUP + VCP + extensión
+  regime.py                    # MarketRegimeEngine (informativo): SPY/QQQ/IWM EMA50/200 + VIX
+  sector_rotation.py           # SectorRotationEngine (informativo): ret5/ret21 mediana + breadth
+  reporting.py                 # assess_report: PASS/WARN/FAIL operativo
   decision.py                  # DecisionEngine (estados de decisión)
   runtime.py                   # orquestador: universo → discovery → setup → señal → shadow
   ingestion.py                 # Nasdaq Trader/Alpaca, refresh_bars, contexto (FRED/SEC/options)
