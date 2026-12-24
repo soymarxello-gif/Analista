@@ -31,6 +31,17 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
     ingestion = payload.get("ingestion") or {}
     funnel = payload.get("funnel") or {}
     status = str(payload.get("status") or "UNKNOWN")
+    report = payload.get("report") or {}
+    report_status = str(report.get("status") or status) if isinstance(report, dict) else status
+    report_warnings = (
+        "; ".join(str(item) for item in report.get("warnings") or []) if isinstance(report, dict) else ""
+    )
+    report_stage = str(report.get("failure_stage") or "") if isinstance(report, dict) else ""
+    report_detail = report_status
+    if report_stage:
+        report_detail += f" · etapa: {report_stage}"
+    if report_warnings:
+        report_detail += f" · avisos: {report_warnings}"
     session = str(payload.get("started_at") or "")[:10] or "sin fecha"
 
     def rank(signal: dict[str, object]) -> tuple[int, float]:
@@ -61,9 +72,10 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         or "sin datos"
     )
 
-    subject = f"Analista | Scan {session} | {status} | {len(signals)} señales"
+        subject = f"Analista | Scan {session} | {report_status} | {len(signals)} señales"
 
     lines = [
+        f"Estado del informe: {report_detail}",
         f"Analista — scan de la sesión {session}",
         f"Régimen de mercado (informativo): {regime_text}",
         f"Rotación sectorial (top 5): {rotation_text}",
@@ -117,6 +129,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
 <body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;background:#f9fafb;padding:16px">
   <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:20px">
     <h2 style="margin:0 0 4px">Analista · Scan {_text(session)}</h2>
+    <p style="margin:0 0 12px"><strong>Estado del informe:</strong> {_text(report_detail)}</p>
     <p style="margin:0 0 12px"><strong>Régimen de mercado (informativo):</strong> {_text(regime_text)}</p>
     <p style="margin:0 0 12px"><strong>Rotación sectorial (top 5):</strong> {_text(rotation_text)}</p>
     <p style="margin:0 0 12px;color:#6b7280">Estado <strong>{_text(status)}</strong> · universo {_text(payload.get('universe_count'))} ·
