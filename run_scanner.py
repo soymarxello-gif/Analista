@@ -120,7 +120,7 @@ def main() -> int:
             symbols = [value.strip().upper() for value in args.symbols.split(",")] if args.symbols else None
             ingestion = ingestor.ingest_live(as_of=as_of, symbols=symbols).__dict__
         if source_used == "mde" and args.refresh_candidates:
-            candidates = _discovery_candidates(store, as_of)
+            candidates = discovery_candidates(store, as_of)
             if candidates:
                 refresh = ingestor.refresh_bars(candidates, as_of=as_of)
                 ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
