@@ -28,6 +28,32 @@ def _cell(value: object) -> str:
     return html.escape("" if value is None else str(value))
 
 
+def _regime_section(payload: dict[str, object]) -> str:
+    regime = payload.get("market_regime") or {}
+    if not isinstance(regime, dict) or not regime:
+        return ""
+    components = regime.get("components") or {}
+    diagnostics = regime.get("diagnostics") or {}
+    component_rows = "".join(
+        f"<tr><td>{_cell(name)}</td><td>{'sí' if value else 'no'}</td></tr>"
+        for name, value in sorted(components.items())
+    )
+    diagnostic_rows = "".join(
+        f"<tr><td>{_cell(name)}</td><td>{_cell(value)}</td></tr>"
+        for name, value in sorted(diagnostics.items())
+    )
+    reasons = "; ".join(str(reason) for reason in regime.get("reasons") or [])
+    reason_text = f" · {_cell(reasons)}" if reasons else ""
+    return (
+        "<h2>Régimen de mercado (informativo)</h2>\n"
+        f"<p><strong>{_cell(regime.get('status'))}</strong> · score "
+        f"<code>{_cell(regime.get('score'))}</code> · risk <code>{_cell(regime.get('risk'))}</code>"
+        f"{reason_text}</p>\n"
+        f"<table>\n<tr><th>componente</th><th>valor</th></tr>\n{component_rows}\n</table>\n"
+        f"<table>\n<tr><th>diagnóstico</th><th>valor</th></tr>\n{diagnostic_rows}\n</table>\n"
+    )
+
+
 def render(payload: dict[str, object]) -> str:
     signals = list(payload.get("signals") or [])
     funnel = payload.get("funnel") or {}
@@ -72,6 +98,7 @@ def render(payload: dict[str, object]) -> str:
         f"<style>{STYLE}</style>\n</head>\n<body>\n"
         "<h1>Analista · Institutional scan</h1>\n"
         f'<div class="meta">run_id <code>{_cell(payload.get("run_id"))}</code> · '
+        f"{_regime_section(payload)}"
         f"status <code>{_cell(payload.get('status'))}</code> · "
         f'inicio <code>{_cell(payload.get("started_at"))}</code></div>\n'
         "<table>\n"
