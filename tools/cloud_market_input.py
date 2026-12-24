@@ -111,18 +111,3 @@ def stage_history(drive, folder, working, expected_date):
         if conn.execute("SELECT max(date) FROM daily_bars").fetchone() != (expected_date,):
             raise ValueError("SQLite date does not match the publication")
     return db
-
-
-def sector_context(db, expected_date):
-    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
-            """
-            SELECT a.sector, count(i.return_21d) AS assets, avg(i.return_21d) AS return_21d
-            FROM daily_indicators i JOIN assets a ON a.ticker=i.ticker
-            WHERE i.date=? AND a.is_active=1 AND a.sector IS NOT NULL
-              AND upper(a.asset_type) <> 'ETF' AND i.return_21d IS NOT NULL
-            GROUP BY a.sector ORDER BY return_21d DESC, a.sector
-            """, (expected_date,),
-        )
-        return [dict(row) for row in rows]
