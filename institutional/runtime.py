@@ -55,6 +55,22 @@ def serialize_signal(signal: SignalEvent) -> dict[str, object]:
     }
 
 
+def discovery_candidates(store: InstitutionalStore, as_of: datetime) -> list[str]:
+    """Tickers that pass discovery on the primary (MDE) store, before the Alpaca SIP refresh."""
+    snapshot = UniverseBuilder(store).build(as_of)
+    discovery = DiscoveryEngine()
+    candidates: list[str] = []
+    for member in snapshot.members:
+        bars = store.bars_as_of(member.security.symbol, as_of)
+        try:
+            features = discovery.evaluate(member.security.symbol, bars, as_of)
+        except ValueError:
+            continue
+        if features.eligible:
+            candidates.append(member.security.symbol)
+    return candidates
+
+
 class InstitutionalRuntime:
     """The only production scan path: point-in-time store -> discovery -> decision -> signal."""
 
