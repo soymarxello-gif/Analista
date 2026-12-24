@@ -48,3 +48,8 @@ def evaluate_scheduled_slot(
     if max_delay_minutes is not None and now > target_utc + timedelta(minutes=max_delay_minutes):
         return ScheduledGate(False, "outside_window", market_day.isoformat(), target.isoformat())
     return ScheduledGate(True, "scheduled_nyse_premarket_run", market_day.isoformat(), target.isoformat())
+
+
+def session_open(day: date) -> datetime:
+    session = pd.Timestamp(day)
+    return XNYS.session_open(session).to_pydatetime().astimezone(NEW_YORK_TZ)
