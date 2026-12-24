@@ -28,6 +28,29 @@ def _cell(value: object) -> str:
     return html.escape("" if value is None else str(value))
 
 
+def _rotation_section(payload: dict[str, object]) -> str:
+    rotation = payload.get("sector_rotation") or []
+    if not rotation:
+        return ""
+    rows = "".join(
+        "<tr>"
+        f"<td>{_cell(item.get('sector'))}</td>"
+        f"<td>{_cell(item.get('score'))}</td>"
+        f"<td>{_cell(item.get('return_5d_pct'))}</td>"
+        f"<td>{_cell(item.get('return_21d_pct'))}</td>"
+        f"<td>{_cell(item.get('breadth_pct'))}</td>"
+        f"<td>{_cell(item.get('assets'))}</td>"
+        "</tr>"
+        for item in rotation[:10]
+    )
+    return (
+        "<h2>Rotación sectorial (informativo)</h2>\n"
+        "<table>\n<tr><th>sector</th><th>score</th><th>ret5 %</th><th>ret21 %</th>"
+        "<th>breadth %</th><th>activos</th></tr>\n"
+        f"{rows}\n</table>\n"
+    )
+
+
 def _regime_section(payload: dict[str, object]) -> str:
     regime = payload.get("market_regime") or {}
     if not isinstance(regime, dict) or not regime:
@@ -101,6 +124,7 @@ def render(payload: dict[str, object]) -> str:
         f"status <code>{_cell(payload.get('status'))}</code> · "
         f'inicio <code>{_cell(payload.get("started_at"))}</code></div>\n'
         f"{_regime_section(payload)}"
+        f"{_rotation_section(payload)}"
         "<table>\n"
         f"<tr><th>universe_count</th><td>{_cell(payload.get('universe_count'))}</td></tr>\n"
         f"<tr><th>discovery_count</th><td>{_cell(payload.get('discovery_count'))}</td></tr>\n"
