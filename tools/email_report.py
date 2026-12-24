@@ -45,11 +45,18 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         state = str(signal.get("state") or "UNKNOWN")
         counts[state] = counts.get(state, 0) + 1
     count_text = ", ".join(f"{state}: {count}" for state, count in sorted(counts.items())) or "sin señales"
+    regime = payload.get("market_regime") or {}
+    regime_text = (
+        f"{regime.get('status')} (score {regime.get('score')}, riesgo {regime.get('risk')})"
+        if isinstance(regime, dict) and regime
+        else "sin datos"
+    )
 
     subject = f"Analista | Scan {session} | {status} | {len(signals)} señales"
 
     lines = [
         f"Analista — scan de la sesión {session}",
+        f"Régimen de mercado (informativo): {regime_text}",
         f"Estado: {status}",
         f"Universo: {payload.get('universe_count')} · discovery: {payload.get('discovery_count')} · "
         f"señales: {payload.get('signal_count')}",
@@ -100,6 +107,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
 <body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;background:#f9fafb;padding:16px">
   <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:20px">
     <h2 style="margin:0 0 4px">Analista · Scan {_text(session)}</h2>
+    <p style="margin:0 0 12px"><strong>Régimen de mercado (informativo):</strong> {_text(regime_text)}</p>
     <p style="margin:0 0 12px;color:#6b7280">Estado <strong>{_text(status)}</strong> · universo {_text(payload.get('universe_count'))} ·
       discovery {_text(payload.get('discovery_count'))} · señales {_text(payload.get('signal_count'))}</p>
     <p style="margin:0 0 12px">Ingesta: <strong>{_text(ingestion.get('source') or ingestion.get('feed') or '—')}</strong>
