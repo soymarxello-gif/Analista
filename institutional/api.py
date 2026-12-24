@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 
 from .context_advisory import ContextAdvisory
 from .ingestion import IngestionError, InstitutionalIngestor
-from .providers import ProviderPolicy
 from .market_data_engine import load_publication, sector_benchmarks
+from .providers import ProviderPolicy
 from .runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from .store import InstitutionalStore
 from .universe import UniverseBuilder
