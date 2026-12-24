@@ -12,6 +12,7 @@ from .features import DiscoveryEngine, DiscoveryFeatures, ema
 from .models import DataStatus, PriceBar, SignalEvent
 from .outcomes import OutcomeEvaluator
 from .regime import MarketRegime, MarketRegimeEngine
+from .setups import assess_setup
 from .source_adapters import validate_market_feed
 from .store import InstitutionalStore
 from .universe import UniverseBuilder, UniverseSnapshot
@@ -130,6 +131,8 @@ class InstitutionalRuntime:
                     universe_hash,
                 )
                 self.store.put_signal(signal)
+                if signal.setup_type == "NO_VALID_SETUP":
+                    funnel["setup_no_valid_setup"] = funnel.get("setup_no_valid_setup", 0) + 1
                 signals.append(signal)
                 funnel["signals_persisted"] += 1
             except (ValueError, ArithmeticError) as exc:
@@ -203,19 +206,23 @@ class InstitutionalRuntime:
         configuration_hash: str,
         universe_hash: str,
     ) -> SignalEvent:
-        recent = bars[-21:]
-        prior = recent[:-1]
-        true_ranges = [
-            max(bar.high - bar.low, abs(bar.high - previous.close), abs(bar.low - previous.close))
-            for previous, bar in zip(bars[-15:-1], bars[-14:])
-        ]
-        atr = sum(true_ranges) / len(true_ranges)
-        prior_resistance = max(bar.high for bar in prior)
+        assessment = assess_setup(
+            bars,
+            relative_volume20=features.relative_volume20,
+            ema20=features.ema20,
+            ema50=features.ema50,
+        )
+        atr = assessment.atr14
+        prior_resistance = assessment.prior_resistance
         recent_low = min(bar.low for bar in bars[-10:])
-        breakout = bars[-1].close >= prior_resistance * 0.995
-        pullback = abs(bars[-1].close / features.ema20 - 1) <= 0.025 and bars[-1].close > features.ema50
-        setup_type = "BREAKOUT" if breakout else "PULLBACK" if pullback else "MOMENTUM_RECLAIM"
-        quality = self._setup_quality(features, breakout, pullback)
+        setup_type = assessment.setup_type
+        quality = self._setup_quality(
+            features,
+            assessment.breakout,
+            assessment.pullback,
+            assessment.volatility_contraction,
+            assessment.extended,
+        )
         trigger = max(bars[-1].high, prior_resistance) * 1.001
         stop = min(trigger - atr, recent_low)
         if stop <= 0 or stop >= trigger:
@@ -237,7 +244,7 @@ class InstitutionalRuntime:
         )
         decision = self.decision.decide(
             DecisionInput(
-                setup_valid=True,
+                setup_valid=setup_type != "NO_VALID_SETUP",
                 setup_quality=quality,
                 required_data_statuses=(data_status,),
                 market_session_open=False,
@@ -269,7 +276,7 @@ class InstitutionalRuntime:
             configuration_hash=configuration_hash,
             universe_snapshot_hash=universe_hash,
             feature_hash=features.feature_hash,
-            reasons=tuple(dict.fromkeys((*features.reasons, *decision.reasons))),
+            reasons=tuple(dict.fromkeys((*features.reasons, *decision.reasons, *assessment.reasons))),
             metadata={
                 "calibration_status": "UNCALIBRATED_RESEARCH_SCORE",
                 "sector": sector,
@@ -281,6 +288,10 @@ class InstitutionalRuntime:
                 "ema200": features.ema200,
                 "relative_volume20": features.relative_volume20,
                 "atr14": atr,
+                "atr_compression_ratio": assessment.compression_ratio,
+                "vcp": assessment.volatility_contraction,
+                "extension_atr14": assessment.extension_atr14,
+                "extended": assessment.extended,
                 "macd": macd_value,
                 "macd_signal": macd_signal,
                 "stochastic14": stochastic,
@@ -300,18 +311,33 @@ class InstitutionalRuntime:
         )
 
     @staticmethod
-    def _setup_quality(features: DiscoveryFeatures, breakout: bool, pullback: bool) -> float:
+    def _setup_quality(
+        features: DiscoveryFeatures,
+        breakout: bool,
+        pullback: bool,
+        volatility_contraction: bool = False,
+        extended: bool = False,
+    ) -> float:
         score = 45.0
         maximum = 100.0
         score += 15.0 if features.weekly_trend == "UP" else 5.0 if features.weekly_trend == "SIDEWAYS" else 0.0
-        score += 12.0 if breakout else 8.0 if pullback else 4.0
+        if breakout:
+            score += 12.0 if features.relative_volume20 >= 1.3 else 8.0
+        elif pullback:
+            score += 8.0
+        else:
+            score += 4.0
+        if volatility_contraction and (breakout or pullback):
+            score += 6.0
         score += min(12.0, max(0.0, (features.relative_volume20 - 0.8) * 15.0))
         score += 8.0 if features.close > features.ema20 > features.ema50 else 0.0
+        if extended:
+            score -= 8.0
         if features.market_rs20_pct is None:
             maximum -= 8.0
         elif features.market_rs20_pct > 0:
             score += 8.0
-        return round(min(100.0, score * 100.0 / maximum), 4)
+        return round(min(100.0, max(0.0, score) * 100.0 / maximum), 4)
 
     def _sector_bars(self, sector: str | None, as_of: datetime) -> list[PriceBar] | None:
         mapping = self.configuration.get("sector_benchmarks", {})
