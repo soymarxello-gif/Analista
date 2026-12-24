@@ -51,12 +51,22 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         if isinstance(regime, dict) and regime
         else "sin datos"
     )
+    rotation = list(payload.get("sector_rotation") or [])
+    rotation_text = (
+        "; ".join(
+            f"{item.get('sector')} {item.get('score')} "
+            f"(21d {item.get('return_21d_pct')}%, breadth {item.get('breadth_pct')}%)"
+            for item in rotation[:5]
+        )
+        or "sin datos"
+    )
 
     subject = f"Analista | Scan {session} | {status} | {len(signals)} señales"
 
     lines = [
         f"Analista — scan de la sesión {session}",
         f"Régimen de mercado (informativo): {regime_text}",
+        f"Rotación sectorial (top 5): {rotation_text}",
         f"Estado: {status}",
         f"Universo: {payload.get('universe_count')} · discovery: {payload.get('discovery_count')} · "
         f"señales: {payload.get('signal_count')}",
@@ -108,6 +118,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
   <div style="max-width:760px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:20px">
     <h2 style="margin:0 0 4px">Analista · Scan {_text(session)}</h2>
     <p style="margin:0 0 12px"><strong>Régimen de mercado (informativo):</strong> {_text(regime_text)}</p>
+    <p style="margin:0 0 12px"><strong>Rotación sectorial (top 5):</strong> {_text(rotation_text)}</p>
     <p style="margin:0 0 12px;color:#6b7280">Estado <strong>{_text(status)}</strong> · universo {_text(payload.get('universe_count'))} ·
       discovery {_text(payload.get('discovery_count'))} · señales {_text(payload.get('signal_count'))}</p>
     <p style="margin:0 0 12px">Ingesta: <strong>{_text(ingestion.get('source') or ingestion.get('feed') or '—')}</strong>
