@@ -169,6 +169,7 @@ class InstitutionalRuntime:
             "runtime_version": self.VERSION,
             "as_of": as_of.isoformat(),
             "market_regime": regime.to_dict(),
+            "sector_rotation": [item.to_dict() for item in rotation],
             "funnel": funnel,
             "errors": errors,
             "store_counts": self.store.table_counts(),
@@ -197,6 +198,7 @@ class InstitutionalRuntime:
             configuration_hash=configuration_hash,
             universe_hash=universe_hash,
             market_regime=regime.to_dict(),
+            sector_rotation=tuple(item.to_dict() for item in rotation),
         )
 
     def _signal(
@@ -286,7 +288,16 @@ class InstitutionalRuntime:
             configuration_hash=configuration_hash,
             universe_snapshot_hash=universe_hash,
             feature_hash=features.feature_hash,
-            reasons=tuple(dict.fromkeys((*features.reasons, *decision.reasons, *assessment.reasons))),
+            reasons=tuple(
+                dict.fromkeys(
+                    (
+                        *features.reasons,
+                        *decision.reasons,
+                        *assessment.reasons,
+                        *(("extended_rs63",) if extended_rs63 else ()),
+                    )
+                )
+            ),
             metadata={
                 "calibration_status": "UNCALIBRATED_RESEARCH_SCORE",
                 "sector": sector,
@@ -308,6 +319,13 @@ class InstitutionalRuntime:
                 "weekly_trend": features.weekly_trend,
                 "market_rs20_pct": features.market_rs20_pct,
                 "sector_rs20_pct": features.sector_rs20_pct,
+                "market_rs63_pct": features.market_rs63_pct,
+                "sector_rs63_pct": features.sector_rs63_pct,
+                "rs63_extended": extended_rs63,
+                "sector_score": sector_strength.score if sector_strength else None,
+                "sector_breadth_pct": sector_strength.breadth_pct if sector_strength else None,
+                "sector_return_21d_pct": sector_strength.return_21d_pct if sector_strength else None,
+                "sector_return_5d_pct": sector_strength.return_5d_pct if sector_strength else None,
                 "feed": bars[-1].feed,
                 "feed_grade": feed_grade,
                 "regime_status": regime.status,
