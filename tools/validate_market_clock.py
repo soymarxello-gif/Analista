@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engine.market_clock import evaluate_scheduled_slot, is_nyse_session
+from engine.market_clock import evaluate_scheduled_slot, is_nyse_session, session_open
 
 
 def main() -> int:
