@@ -34,6 +34,8 @@ def main() -> int:
     assert not late.should_run and late.reason == "outside_window"
     holiday = evaluate_scheduled_slot("20 14 * * 1-5", datetime(2026, 12, 25, 14, 20, tzinfo=timezone.utc))
     assert not holiday.should_run and holiday.reason == "nyse_closed"
+    opened = session_open(datetime(2026, 1, 5).date())
+    assert opened.hour == 9 and opened.minute == 30
     print("OK: XNYS calendar, DST slots and 08:00 ET gate validated")
     return 0
 
