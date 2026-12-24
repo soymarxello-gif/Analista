@@ -30,6 +30,8 @@ def main() -> int:
         target_hour=8, target_minute=0,
     )
     assert winter_morning.should_run and winter_morning.scheduled_for_et.startswith("2026-01-05T08:00")
+    late = evaluate_scheduled_slot("20 14 * * 1-5", datetime(2026, 1, 5, 16, 0, tzinfo=timezone.utc))
+    assert not late.should_run and late.reason == "outside_window"
     holiday = evaluate_scheduled_slot("20 14 * * 1-5", datetime(2026, 12, 25, 14, 20, tzinfo=timezone.utc))
     assert not holiday.should_run and holiday.reason == "nyse_closed"
     print("OK: XNYS calendar, DST slots and 08:00 ET gate validated")
