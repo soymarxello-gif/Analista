@@ -20,9 +20,19 @@ def main() -> int:
     assert not wrong_summer.should_run and wrong_summer.reason == "inactive_dst_slot"
     winter = evaluate_scheduled_slot("20 14 * * 1-5", datetime(2026, 1, 5, 14, 20, tzinfo=timezone.utc))
     assert winter.should_run and winter.scheduled_for_et.startswith("2026-01-05T09:20")
+    summer_morning = evaluate_scheduled_slot(
+        "0 12 * * 1-5", datetime(2026, 7, 20, 12, 0, tzinfo=timezone.utc),
+        target_hour=8, target_minute=0,
+    )
+    assert summer_morning.should_run and summer_morning.scheduled_for_et.startswith("2026-07-20T08:00")
+    winter_morning = evaluate_scheduled_slot(
+        "0 13 * * 1-5", datetime(2026, 1, 5, 13, 0, tzinfo=timezone.utc),
+        target_hour=8, target_minute=0,
+    )
+    assert winter_morning.should_run and winter_morning.scheduled_for_et.startswith("2026-01-05T08:00")
     holiday = evaluate_scheduled_slot("20 14 * * 1-5", datetime(2026, 12, 25, 14, 20, tzinfo=timezone.utc))
     assert not holiday.should_run and holiday.reason == "nyse_closed"
-    print("OK: XNYS calendar, DST slots and 09:20 ET gate validated")
+    print("OK: XNYS calendar, DST slots and 08:00 ET gate validated")
     return 0
 
 
