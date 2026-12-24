@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha256
 from math import isfinite
@@ -11,6 +11,7 @@ from .decision import DecisionEngine, DecisionInput
 from .features import DiscoveryEngine, DiscoveryFeatures, ema
 from .models import DataStatus, PriceBar, SignalEvent
 from .outcomes import OutcomeEvaluator
+from .regime import MarketRegime, MarketRegimeEngine
 from .source_adapters import validate_market_feed
 from .store import InstitutionalStore
 from .universe import UniverseBuilder, UniverseSnapshot
@@ -93,6 +94,7 @@ class InstitutionalRuntime:
         started = datetime.now(timezone.utc)
         as_of = (as_of or started).astimezone(timezone.utc)
         snapshot = self.universe_builder.build(as_of)
+        regime = MarketRegimeEngine().evaluate(self.store, as_of)
         configuration_hash = self._hash(self.configuration)
         universe_hash = self._universe_hash(snapshot)
         run_id = f"{as_of:%Y%m%dT%H%M%SZ}-{universe_hash[:10]}"
@@ -121,6 +123,7 @@ class InstitutionalRuntime:
                     member.warnings,
                     bars,
                     features,
+                    regime,
                     as_of,
                     configuration_hash,
                     universe_hash,
@@ -157,6 +160,7 @@ class InstitutionalRuntime:
         payload = {
             "runtime_version": self.VERSION,
             "as_of": as_of.isoformat(),
+            "market_regime": regime.to_dict(),
             "funnel": funnel,
             "errors": errors,
             "store_counts": self.store.table_counts(),
@@ -184,6 +188,10 @@ class InstitutionalRuntime:
             errors=tuple(errors),
             configuration_hash=configuration_hash,
             universe_hash=universe_hash,
+            configuration_hash: str
+            universe_hash: str
+            market_regime: dict[str, object] = field(default_factory=dict)
+            market_regime=regime.to_dict(),
         )
 
     def _signal(
@@ -192,6 +200,7 @@ class InstitutionalRuntime:
         eligibility_warnings: tuple[str, ...],
         bars: list[PriceBar],
         features: DiscoveryFeatures,
+        regime: MarketRegime,
         as_of: datetime,
         configuration_hash: str,
         universe_hash: str,
@@ -237,7 +246,7 @@ class InstitutionalRuntime:
                 quote_fresh=False,
                 trigger_confirmed=False,
                 risk_plan_valid=True,
-                regime_risk=None,
+                regime_risk=regime.risk,
             )
         )
         identity = "|".join((features.symbol, as_of.isoformat(), features.feature_hash, configuration_hash))
@@ -282,7 +291,12 @@ class InstitutionalRuntime:
                 "sector_rs20_pct": features.sector_rs20_pct,
                 "feed": bars[-1].feed,
                 "feed_grade": feed_grade,
-                "regime_status": "UNAVAILABLE",
+                "regime_status": regime.status,
+                "regime_score": regime.score,
+                "regime_risk": regime.risk,
+                "regime_components": regime.components,
+                "regime_diagnostics": regime.diagnostics,
+                "regime_reasons": list(regime.reasons),,
                 "eligibility_warnings": list(eligibility_warnings),
             },
         )
