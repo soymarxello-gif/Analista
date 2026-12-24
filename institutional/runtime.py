@@ -294,7 +294,7 @@ def _signal(
                 "regime_risk": regime.risk,
                 "regime_components": regime.components,
                 "regime_diagnostics": regime.diagnostics,
-                "regime_reasons": list(regime.reasons),,
+                "regime_reasons": list(regime.reasons),
                 "eligibility_warnings": list(eligibility_warnings),
             },
         )
