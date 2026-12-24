@@ -99,8 +99,9 @@ class DiscoveryEngine:
                 "UP" if weekly[-1] > weekly10 > weekly30 else "DOWN" if weekly[-1] < weekly10 < weekly30 else "SIDEWAYS"
             )
         recent_volume = volumes[-20:]
-        average_volume = sum(recent_volume[:-1]) / max(1, len(recent_volume) - 1)
-        relative_volume = recent_volume[-1] / average_volume if average_volume > 0 else 0.0
+        prior_volume = sorted(recent_volume[:-1])
+        baseline_volume = prior_volume[len(prior_volume) // 2] if prior_volume else 0
+        relative_volume = min(3.0, recent_volume[-1] / baseline_volume) if baseline_volume > 0 else 0.0
         reasons: list[str] = []
         if not 25.0 <= rsi14 <= 65.0:
             reasons.append("rsi14_outside_25_65")
