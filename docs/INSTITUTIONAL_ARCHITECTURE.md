@@ -19,7 +19,8 @@
 - `institutional.universe`: elegibilidad completa point-in-time y funnel.
 - `institutional.features`: discovery técnico y agregado semanal calendario.
 - `institutional.providers` / `source_adapters`: contratos ejecutables y parsers oficiales.
-- `institutional.ingestion`: descarga incremental Nasdaq Trader/Alpaca, metadata de capitalización trazable e importación de bundles.
+- `institutional.ingestion`: descarga incremental Nasdaq Trader/Alpaca, metadata de capitalización trazable e importación de bundles; refresco Alpaca SIP de los candidatos que pasan discovery (híbrido).
+- `institutional.market_data_engine`: carga de la publicación Market Data Engine (assets, daily_bars, fundamentals_snapshot, reference_instruments) en el store institucional, con sesiones y disponibilidad en America/New_York..
 - `institutional.runtime`: único orquestador productivo desde store hasta señal y shadow run.
 - `institutional.context_advisory`: adjunta cobertura y advertencias después del discovery sin alterar la señal técnica.
 - `institutional.decision`: ciclo de vida sin mezclar alfa con confianza de datos.
@@ -27,6 +28,13 @@
 - `institutional.walkforward`: folds rodantes/expansivos, embargo y bootstrap.
 - `institutional.shadow`: muestra bloqueada y configuración inmutable.
 - `institutional.api`: ingestión, ejecución y lectura autenticada para Android.
+
+## Fuente de datos (híbrido)
+
+1. La publicación Market Data Engine (MDE, perfil `ANALISTA_READ_ONLY_V1`) es la fuente primaria de barras, universo y `reference_instruments`; se valida en `tools/mde_stage.py` (manifiesto, SHA-256, `PRAGMA quick_check`, `max(date)`).
+2. `run_scanner.py --source auto --mde-db … --mde-latest-bar-date …` carga la publicación con `load_publication` y usa `reference_instruments` (`SECTOR_ETF`) como `sector_benchmarks`.
+3. Con `--refresh-candidates`, solo los tickers que pasan discovery se refrescan con Alpaca SIP (`refresh_bars`), lo que permite pasar de `DATA_BLOCKED` a `READY_FOR_NEXT_SESSION`.
+4. Si MDE no está disponible y `--ingest-live` está activo, cae a Alpaca; el payload conserva el detalle en `ingestion.mde` (`status: MDE_UNAVAILABLE`).
 
 ## Seguridad
 
