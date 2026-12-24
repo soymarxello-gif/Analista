@@ -9,7 +9,7 @@ Scanner avanzado para detectar setups **long-only** de swing trading en acciones
 
 ## Estado funcional
 
-Versión `1.81.0`. El backend institucional es el único flujo productivo. Android funciona como cliente de revisión; el motor Yahoo local quedó retirado del entrypoint y solo sus módulos de validación/paridad se conservan para auditoría.
+Versión `1.81.0`. El backend institucional es el único flujo productivo. Android funciona como cliente de revisión; el motor Yahoo local y su capa de validación legacy fueron retirados del repositorio.
 
 ## Reglas operativas
 
@@ -77,107 +77,6 @@ TRIGGER_CONFIRMED  => trigger_confirmed == true
 DATA_BLOCKED       => required_data_status in {UNAVAILABLE, STALE, ERROR}
 ```
 
-> **Nota:** Las secciones `Calidad de cotización`, `Niveles operativos`, `Scores`, `Auditoría de ranking` y `Perfil de riesgo` describen el esquema del motor legacy, conservado solo para validadores y paridad. No son el esquema de salida del motor institucional.
-
-## Calidad de cotización
-
-`quote_status`:
-
-```text
-VALID
-INVALID
-STALE_POSSIBLE
-MISSING
-WIDE_OR_INCOHERENT
-```
-
-`execution_quote_quality`:
-
-```text
-HIGH
-MEDIUM
-LOW
-```
-
-Quotes faltantes, inválidos, incoherentes, demasiado amplios o alejados del último precio quedan en calidad `LOW`. No pueden sostener `TRIGGER_CONFIRMED`.
-
-## Niveles operativos
-
-Para `VETO`:
-
-```text
-actionable_entry  = null
-actionable_stop   = null
-actionable_target = null
-```
-
-Los niveles de investigación se conservan como:
-
-```text
-theoretical_entry
-theoretical_stop
-theoretical_target
-```
-
-## Scores
-
-```text
-asset_quality_score
-setup_quality_score
-context_score
-institutional_score
-final_trade_score
-score_breakdown
-```
-
-`setup_quality` es una puntuación de investigación separada de `data_confidence`, `regime_risk` y `execution_readiness`. Se marca explícitamente `UNCALIBRATED_RESEARCH_SCORE`: no es una probabilidad.
-
-`final_score` y `final_trade_score` se calculan solo con componentes técnicos disponibles. `context_score`, `institutional_score` y `fundamental_score` son evidencia descriptiva y nunca participan en selección o ranking.
-
-Cuando no hay contexto, el valor permanece ausente y se muestra una advertencia explícita; no se imputa neutralidad ni se rebaja la señal.
-
-## Opciones
-
-Estados:
-
-```text
-BULLISH_WITH_DATA
-BEARISH_WITH_DATA
-NEUTRAL_WITH_DATA
-CROWDED_BULLISH
-CROWDED_BEARISH
-UNKNOWN_OPTIONS_FLOW
-```
-
-Las opciones respaldan o advierten sobre un setup ya seleccionado. La ausencia se reporta como `UNKNOWN_OPTIONS_FLOW` y `Sin datos de opciones`, sin modificar score, ranking o señal.
-
-## Auditoría de ranking
-
-Campos:
-
-```text
-legacy_rank
-trade_rank
-rank_delta
-legacy_rank_basis = final_score
-trade_rank_basis  = final_trade_score
-```
-
-Por seguridad, `ranking_audit.change_production_ranking` permanece en `false`. El orden productivo conserva prioridad por señal y `final_score`, mientras se compara el ranking alternativo.
-
-Consulta `docs/PHASE_9_RANKING_AUDIT.md`.
-
-## Perfil de riesgo
-
-Perfil agresivo:
-
-```text
-< 0.60 ATR     => AVOID salvo override manual
-0.60–1.00 ATR  => permitido con penalización y setup fuerte
-1.00–2.50 ATR  => preferido
-> 2.50 ATR     => penalización por stop amplio
-```
-
 ## Instalación
 
 ```powershell
@@ -219,7 +118,7 @@ pytest
 ruff check .
 ```
 
-Los tests cubren el motor institucional (store point-in-time, universo, discovery, decisión, MDE, ingesta, API). Los validadores de CI conservan además la paridad y la semántica de los módulos legacy (indicadores, esquema, ranking auditado).
+Los tests cubren el motor institucional (store point-in-time, universo, discovery, decisión, MDE, ingesta, API y reporte HTML). La CI ejecuta además los validadores de estructura, higiene del repositorio, reloj de mercado y del motor institucional.
 
 ## Limitaciones
 
