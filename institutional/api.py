@@ -116,9 +116,10 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
                 ingestion = {"status": "MDE_UNAVAILABLE", "error": f"{type(exc).__name__}: {exc}"}
         if source_used is None and request.refresh:
             try:
-                ingestion = ingestor.ingest_live(as_of=effective_as_of).__dict__
+                fallback = ingestor.ingest_live(as_of=effective_as_of).__dict__
             except IngestionError as exc:
                 raise HTTPException(503, f"institutional refresh failed; stale fallback prohibited: {exc}") from exc
+            ingestion = {**fallback, "mde": ingestion} if ingestion is not None else fallback
         if source_used == "mde" and request.refresh_candidates:
             candidates = discovery_candidates(store, effective_as_of)
             if candidates:
