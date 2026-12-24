@@ -577,7 +577,11 @@ class InstitutionalIngestor:
         if not path:
             return {}
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        return {str(symbol).upper(): float(value) for symbol, value in payload.items() if value is not None}
+        return {
+            str(symbol).upper().replace(".", "-"): float(value)
+            for symbol, value in payload.items()
+            if value is not None
+        }
 
     def _nasdaq_market_caps(self) -> dict[str, float]:
         params = urlencode({"tableonly": "true", "limit": 10000, "offset": 0, "download": "true"})
