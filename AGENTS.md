@@ -98,8 +98,8 @@ Flags vigentes de `run_scanner.py`: `--config`, `--db`, `--as-of`, `--ingest-liv
 - **Toda fecha/sesión y disponibilidad se interpreta en `America/New_York`.**
 - `institutional.models` exige datetimes tz-aware; el store persiste en UTC.
 - Sesión MDE: medianoche NY (`_session`); disponibilidad: **17:00 ET** (`_available_at`).
-- El gate del scan usa `engine/market_clock.py`: objetivo 09:20 ET en sesión XNYS
-  (crons UTC `20 13 * * 1-5` y `20 14 * * 1-5` para DST/EST).
+- El gate del scan usa `engine/market_clock.py`: objetivo 08:00 ET en sesión XNYS
+  (crons UTC `0 12 * * 1-5` para EDT y `0 13 * * 1-5` para EST).
 - `--as-of` debe ser ISO-8601 con zona horaria.
 
 ## 5. Invariantes que NO se deben romper
