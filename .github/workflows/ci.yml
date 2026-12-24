@@ -43,8 +43,6 @@ jobs:
         run: python tools/validate_market_clock.py
       - name: Validate institutional point-in-time engine
         run: python tools/validate_institutional_engine.py
-      - name: Validate institutional point-in-time engine
-        run: python tools/validate_institutional_engine.py
       - name: Run pytest regression suite
         run: pytest -q
       - name: Ruff full lint
