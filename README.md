@@ -120,6 +120,10 @@ ruff check .
 
 Los tests cubren el motor institucional (store point-in-time, universo, discovery, decisión, MDE, ingesta, API y reporte HTML). La CI ejecuta además los validadores de estructura, higiene del repositorio, reloj de mercado y del motor institucional.
 
+El informe (HTML y correo) abre con el estado operativo **PASS/WARN/FAIL**,
+seguido del **régimen de mercado** y la **rotación sectorial** (ambos informativos),
+y la tabla de señales (setup, calidad, trigger/stop/target).
+
 ## Limitaciones
 
 - SIP y OPRA requieren la suscripción correspondiente; IEX nunca confirma RVOL ni triggers.
