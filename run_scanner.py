@@ -9,6 +9,7 @@ from config_loader import load_config
 from institutional.context_advisory import ContextAdvisory
 from institutional.ingestion import IngestionError, InstitutionalIngestor
 from institutional.market_data_engine import load_publication, sector_benchmarks
+from institutional.reporting import assess_report
 from institutional.runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from institutional.store import InstitutionalStore
 
@@ -99,13 +100,13 @@ def main() -> int:
             "selection_policy": "TECHNICAL_SETUP_ONLY_CONTEXT_ADVISORY",
             "store_counts": store.table_counts(),
         }
+        payload["report"] = assess_report(payload)
         _write_json(payload, args.json_out)
         return 0 if result.status.startswith("COMPLETED") else 2
     except IngestionError as exc:
-        _write_json(
-            {"status": "DATA_BLOCKED_INGESTION", "error": str(exc), "store_counts": store.table_counts()},
-            args.json_out,
-        )
+        payload = {"status": "DATA_BLOCKED_INGESTION", "error": str(exc), "store_counts": store.table_counts()}
+        payload["report"] = assess_report(payload)
+        _write_json(payload, args.json_out)
         return 2
     finally:
         store.close()
