@@ -1,3 +1,7 @@
+from datetime import datetime, timezone
+
+from engine.market_clock import NEW_YORK_TZ, evaluate_scheduled_slot, is_nyse_session, session_open
+
 from __future__ import annotations
 
 import argparse
@@ -53,7 +57,14 @@ def main() -> int:
         command.append("--refresh-candidates")  
     if args.json_out:
         command.extend(["--json-out", args.json_out])
-    return subprocess.run(command, cwd=ROOT, check=False).returncode
+    code = subprocess.run(command, cwd=ROOT, check=False).returncode
+    if not args.force and code == 0:
+        now = datetime.now(timezone.utc)
+        today = now.astimezone(NEW_YORK_TZ).date()
+        if is_nyse_session(today) and now >= session_open(today):
+            print("Report missed the opening deadline (XNYS session already open)")
+            return 1
+    return code
 
 
 if __name__ == "__main__":
