@@ -83,8 +83,8 @@ class DiscoveryEngine:
         bars: list[PriceBar],
         as_of: datetime,
         *,
-        market_rs63 = relative_return(closes, [bar.close for bar in market_bars or []], 63)
-        sector_rs63 = relative_return(closes, [bar.close for bar in sector_bars or []], 63)
+        market_bars: list[PriceBar] | None = None,
+        sector_bars: list[PriceBar] | None = None,
     ) -> DiscoveryFeatures:
         if len(bars) < 220:
             raise ValueError("at least 220 point-in-time bars are required")
@@ -113,6 +113,8 @@ class DiscoveryEngine:
             reasons.append("weekly_downtrend_context")
         market_rs = relative_return(closes, [bar.close for bar in market_bars or []], 20)
         sector_rs = relative_return(closes, [bar.close for bar in sector_bars or []], 20)
+        market_rs63 = relative_return(closes, [bar.close for bar in market_bars or []], 63)
+        sector_rs63 = relative_return(closes, [bar.close for bar in sector_bars or []], 63)
         numeric = [rsi6, rsi14, relative_volume, closes[-1]]
         if not all(isfinite(value) for value in numeric):
             raise ValueError("non-finite discovery feature")
@@ -141,6 +143,8 @@ class DiscoveryEngine:
             ema200=ema(closes, 200),
             relative_volume20=relative_volume,
             weekly_trend=weekly_trend,
+            market_rs20_pct=market_rs,
+            sector_rs20_pct=sector_rs,
             market_rs63_pct=market_rs63,
             sector_rs63_pct=sector_rs63,
             eligible=not any(reason in reasons for reason in ("rsi14_outside_25_65", "rsi6_not_above_rsi14")),
