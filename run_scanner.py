@@ -8,12 +8,10 @@ from pathlib import Path
 
 from config_loader import load_config
 from institutional.context_advisory import ContextAdvisory
-from institutional.features import DiscoveryEngine
 from institutional.ingestion import IngestionError, InstitutionalIngestor
 from institutional.market_data_engine import load_publication, sector_benchmarks
-from institutional.runtime import InstitutionalRuntime, serialize_signal
+from institutional.runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from institutional.store import InstitutionalStore
-from institutional.universe import UniverseBuilder
 
 
 def _ensure_parent_dir(path: str | Path) -> None:
@@ -45,22 +43,6 @@ def _warn_deprecated_flags(args: argparse.Namespace) -> None:
             f"WARNING: deprecated flags ignored by the institutional engine: {', '.join(active)}",
             file=sys.stderr,
         )
-
-
-def _discovery_candidates(store: InstitutionalStore, as_of: datetime) -> list[str]:
-    """Tickers that pass discovery on the primary (MDE) store, before the Alpaca SIP refresh."""
-    snapshot = UniverseBuilder(store).build(as_of)
-    discovery = DiscoveryEngine()
-    candidates: list[str] = []
-    for member in snapshot.members:
-        bars = store.bars_as_of(member.security.symbol, as_of)
-        try:
-            features = discovery.evaluate(member.security.symbol, bars, as_of)
-        except ValueError:
-            continue
-        if features.eligible:
-            candidates.append(member.security.symbol)
-    return candidates
 
 
 def main() -> int:
