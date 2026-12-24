@@ -1,19 +1,16 @@
-from datetime import datetime, timezone
-
-from engine.market_clock import NEW_YORK_TZ, evaluate_scheduled_slot, is_nyse_session, session_open
-
 from __future__ import annotations
 
 import argparse
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engine.market_clock import evaluate_scheduled_slot
+from engine.market_clock import NEW_YORK_TZ, evaluate_scheduled_slot, is_nyse_session, session_open
 
 
 def main() -> int:
@@ -27,12 +24,10 @@ def main() -> int:
     parser.add_argument("--mde-latest-bar-date", default=None)
     parser.add_argument("--refresh-candidates", action="store_true")
     parser.add_argument("--json-out", default=None)
-    parser.add_argument("--json-out", default=None)
     parser.add_argument("--target-hour", type=int, default=8)
     parser.add_argument("--target-minute", type=int, default=0)
     parser.add_argument("--max-delay-minutes", type=int, default=30)
     args = parser.parse_args()
-    gate = evaluate_scheduled_slot(args.scheduled_slot)
     gate = evaluate_scheduled_slot(
         args.scheduled_slot,
         target_hour=args.target_hour,
@@ -54,7 +49,7 @@ def main() -> int:
     if args.mde_latest_bar_date:
         command.extend(["--mde-latest-bar-date", args.mde_latest_bar_date])
     if args.refresh_candidates:
-        command.append("--refresh-candidates")  
+        command.append("--refresh-candidates")
     if args.json_out:
         command.extend(["--json-out", args.json_out])
     code = subprocess.run(command, cwd=ROOT, check=False).returncode
