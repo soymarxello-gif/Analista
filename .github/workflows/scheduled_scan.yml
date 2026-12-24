@@ -75,6 +75,7 @@ jobs:
             echo "Email skipped: missing report or SMTP secrets"
           fi
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('reports/latest_scan.json') != ''
         with:
           name: institutional-report-${{ github.run_id }}
           path: |
