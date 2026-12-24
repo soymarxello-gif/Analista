@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
@@ -125,3 +126,13 @@ def test_live_ingestion_preserves_existing_security_metadata(monkeypatch):
     assert record.sector == "Technology"
     assert record.industry == "Software"
     assert record.market_cap_usd == 10_000_000_000
+
+
+def test_load_market_caps_normalizes_dotted_symbols(tmp_path):
+    path = tmp_path / "market_caps.json"
+    path.write_text(
+        json.dumps({"BRK.B": 1_000_000_000, "AAA": None}),
+        encoding="utf-8",
+    )
+
+    assert InstitutionalIngestor._load_market_caps(str(path)) == {"BRK-B": 1_000_000_000}
