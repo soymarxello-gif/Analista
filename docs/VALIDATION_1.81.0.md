@@ -7,16 +7,20 @@
 - Contexto ausente se informa con mensajes explícitos como `Sin datos de opciones`.
 - Ningún dato contextual ausente o adverso cambia el score, la señal o la elegibilidad.
 - Market cap ausente permite continuar con advertencia; un valor conocido bajo el mínimo conserva el veto.
+- Fuente primaria de barras, universo y referencia: publicación Market Data Engine (MDE), con refresco Alpaca SIP de los candidatos que pasan discovery.
 
-## Controles ejecutados
+## Controles ejecutados (CI actual)
 
 | Control | Resultado |
 |---|---:|
-| Pytest | 79 aprobadas |
-| Ruff | Aprobado |
-| Validadores CI Python | 17 aprobados |
-| Validador lógico adicional | Aprobado |
-| `compileall` y `git diff --check` | Aprobados |
-| Kotlin/Android en CI | Aprobado (`android-ci.yml`: unit tests, lint y assembleDebug) |
+| Pytest (`pytest -q`) | Suite en verde: institucional, MDE, híbrido/fallback, API y reporte HTML |
+| Ruff (`ruff check .`) | Aprobado |
+| Gitleaks | Aprobado (gate) |
+| Bandit (`bandit -r . -ll --exclude ./android`) | Aprobado (gate) |
+| `tools/validate_project.py` (YAML + `compileall`) | Aprobado |
+| `tools/validate_repository_hygiene.py` | Aprobado |
+| `tools/validate_market_clock.py` (XNYS / DST / gate 09:20 ET) | Aprobado |
+| `tools/validate_institutional_engine.py` (store → discovery → decisión → señal → shadow) | Aprobado |
+| Kotlin/Android (`android-ci.yml`) | Aprobado (unit tests, lint y assembleDebug) |
 
-Las pruebas incluyen invariancia explícita: cambiar macro, fundamentales, opciones y sentimiento desde valores mínimos a máximos no modifica el score técnico; eliminar esos datos tampoco elimina señales. Los componentes técnicos opcionales ausentes se omiten y los pesos disponibles se renormalizan, sin imputar 50 ni penalizar.
+Los tests cubren además las invariantes de selección técnica, la carga point-in-time de MDE, el refresco de candidatos y el fallback Alpaca.
