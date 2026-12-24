@@ -2,8 +2,8 @@ name: Scheduled NYSE Premarket Scan
 
 on:
   schedule:
-    - cron: "20 13 * * 1-5"
-    - cron: "20 14 * * 1-5"
+    - cron: "0 12 * * 1-5"
+    - cron: "0 13 * * 1-5"
   workflow_dispatch:
 
 concurrency:
@@ -47,7 +47,7 @@ jobs:
           latest=$(python -c 'import json,sys; print(json.loads(sys.argv[1])["latest_bar_date"])' "$out")
           echo "db=$db" >> "$GITHUB_OUTPUT"
           echo "latest_bar_date=$latest" >> "$GITHUB_OUTPUT"        
-      - name: Execute only at 09:20 New York on XNYS sessions
+      - name: Execute only at 08:00 New York on XNYS sessions
         env:
           MDE_DB: ${{ steps.mde.outputs.db }}
           MDE_LATEST: ${{ steps.mde.outputs.latest_bar_date }}
