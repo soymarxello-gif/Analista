@@ -21,7 +21,8 @@ def main() -> int:
     parser.add_argument("--source", choices=("alpaca", "auto", "mde"), default="alpaca")
     parser.add_argument("--mde-db", default=None)
     parser.add_argument("--mde-latest-bar-date", default=None)
-    parser.add_argument("--refresh-candidates", action="store_true")    
+    parser.add_argument("--refresh-candidates", action="store_true")
+    parser.add_argument("--json-out", default=None)    
     args = parser.parse_args()
     gate = evaluate_scheduled_slot(args.scheduled_slot)
     print(f"NYSE schedule gate: run={gate.should_run} reason={gate.reason} target={gate.scheduled_for_et}")
@@ -39,7 +40,9 @@ def main() -> int:
     if args.mde_latest_bar_date:
         command.extend(["--mde-latest-bar-date", args.mde_latest_bar_date])
     if args.refresh_candidates:
-        command.append("--refresh-candidates")        
+        command.append("--refresh-candidates")  
+    if args.json_out:
+        command.extend(["--json-out", args.json_out])
     return subprocess.run(command, cwd=ROOT, check=False).returncode
 
 
