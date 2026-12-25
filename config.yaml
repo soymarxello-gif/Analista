@@ -143,6 +143,8 @@ scoring_weights:
 
 selection_policy:
   basis: "technical_setup_only"
+  limit: 20
+  max_per_sector: 4
   context_only_components: ["market_regime", "fundamentals", "options_flow", "sentiment"]
   missing_context_policy: "warn_never_filter_or_penalize"
   context_labels:
