@@ -17,12 +17,20 @@ from engine.market_clock import NEW_YORK_TZ, XNYS  # noqa: E402
 from tools.cloud_market_input import Drive, stage_history  # noqa: E402
 
 
-def expected_close() -> str:
-    now = pd.Timestamp(datetime.now(NEW_YORK_TZ))
-    today = pd.Timestamp(now.date())
-    if XNYS.is_session(today) and now >= XNYS.session_close(today).tz_convert(NEW_YORK_TZ):
-        return today.date().isoformat()
-    return XNYS.previous_session(today).date().isoformat()
+def expected_close(now: datetime | None = None) -> str:
+    """Date (ISO) of the last completed XNYS session, tolerating non-session days."""
+    current = now or datetime.now(NEW_YORK_TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=NEW_YORK_TZ)
+    stamp = pd.Timestamp(current.astimezone(NEW_YORK_TZ))
+    today = pd.Timestamp(stamp.date())
+    if XNYS.is_session(today):
+        close = XNYS.session_close(today).tz_convert(NEW_YORK_TZ)
+        if stamp >= close:
+            return today.date().isoformat()
+        return XNYS.previous_session(today).date().isoformat()
+    # Feriado o fin de semana: la última sesión estrictamente anterior
+    return XNYS.date_to_session(today, direction="previous").date().isoformat()
 
 
 def main() -> int:
