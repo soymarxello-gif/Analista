@@ -31,7 +31,13 @@ def select_signals(
     signals: tuple[SignalEvent, ...] | list[SignalEvent],
     policy: SelectionPolicy = SelectionPolicy(),
 ) -> tuple[SignalEvent, ...]:
-    """Return the best `limit` signals, capping sector concentration."""
+    """Return the best `limit` signals, capping sector concentration.
+
+    Presentational only: the institutional store keeps every persisted signal for
+    outcomes and walk-forward evaluation. Selection never filters the pipeline.
+    """
+    if policy.limit <= 0:
+        return ()
     ordered = sorted(signals, key=rank_key)
     selected: list[SignalEvent] = []
     per_sector: dict[str, int] = {}
