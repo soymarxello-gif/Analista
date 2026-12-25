@@ -181,10 +181,17 @@ def send_email(
     message["Subject"] = subject
     message.set_content(text)
     message.add_alternative(html_body, subtype="html")
-    with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30) as smtp:
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30) as smtp:
+            smtp.login(sender, password)
+            smtp.send_message(message)
+        return
+    with smtplib.SMTP(host, port, timeout=30) as smtp:
+        smtp.ehlo()
+        smtp.starttls(context=ssl.create_default_context())
+        smtp.ehlo()
         smtp.login(sender, password)
         smtp.send_message(message)
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Email the institutional scan report")
@@ -208,16 +215,24 @@ def main() -> int:
     port = int(os.getenv("ANALISTA_SMTP_PORT", "") or 465)
     if not recipient or not sender or not password:
         raise SystemExit("ANALISTA_REPORT_EMAIL, ANALISTA_SMTP_USER and ANALISTA_SMTP_PASSWORD are required")
-    send_email(
-        subject,
-        text,
-        html_body,
-        recipient=recipient,
-        sender=sender,
-        password=password,
-        host=host,
-        port=port,
-    )
+    try:
+        send_email(
+            subject,
+            text,
+            html_body,
+            recipient=recipient,
+            sender=sender,
+            password=password,
+            host=host,
+            port=port,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface actionable SMTP message
+        raise SystemExit(
+            f"Email delivery failed ({type(exc).__name__}: {exc}). "
+            "Check ANALISTA_SMTP_HOST/PORT (465 = SSL, 587 = STARTTLS), "
+            "ANALISTA_SMTP_USER (full email address) and "
+            "ANALISTA_SMTP_PASSWORD (Gmail App Password, 16 chars, no spaces)."
+        ) from exc
     print(f"Email sent to {recipient}")
     return 0
 
