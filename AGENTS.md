@@ -198,7 +198,7 @@ No hacer llamadas de red en tests.
 ## 9. Archivos generados / no versionar
 
 No commitear: `reports/`, `cache/`, `logs/`, `.mde/`, `cloud-output/`, `audit-output/`,
-`*.db`, artefactos de scan. CI los sube como **artifacts** (retención 7 días).
+`*.db`, `*temp/`,artefactos de scan. CI los sube como **artifacts** (retención 7 días).
 `tools/validate_repository_hygiene.py` falla si se rastrea un archivo prohibido.
 
 ## 10. Flujo de trabajo recomendado
