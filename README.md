@@ -53,6 +53,7 @@ Publicación Market Data Engine validada (assets + daily_bars + reference_instru
 → API autenticada
 → Android para revisión manual
 ```
+La selección visible limita a **20 señales** y **4 por sector** (`institutional/selection.py`); el `InstitutionalStore` conserva todas las señales persistidas para outcomes y walk-forward.
 
 ## Señales habilitadas
 
