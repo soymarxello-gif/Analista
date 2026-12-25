@@ -114,3 +114,44 @@ def test_load_publication_maps_assets_bars_and_fundamentals(tmp_path):
     assert store.securities_as_of(early) == []
     assert len(store.bars_as_of("TEST", early)) == 1
     store.close()
+
+
+def test_load_publication_ignores_bars_after_latest_bar_date(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "INSERT INTO daily_bars VALUES ('TEST','2026-12-23',105.0,110.0,104.0,108.0,108.0,900000)"
+    )
+    conn.commit()
+    conn.close()
+
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 24, 14, 20, tzinfo=timezone.utc)
+
+    counts = load_publication(db, store, latest_bar_date="2026-12-22")
+
+    assert counts == {"securities": 3, "bars": 4}
+    assert all(
+        bar.session.date().isoformat() <= "2026-12-22"
+        for bar in store.bars_as_of("TEST", as_of)
+    )
+    store.close()
+
+
+def test_load_publication_matches_market_cap_across_ticker_formats(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    # assets usa "BRK.B"; fundamentals llega con "BRK-B": debe emparejar tras normalizar
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO fundamentals_snapshot VALUES ('BRK-B','2026-12-20',900000000000)")
+    conn.commit()
+    conn.close()
+
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 23, 14, 20, tzinfo=timezone.utc)
+    load_publication(db, store, latest_bar_date="2026-12-22")
+
+    securities = {record.symbol: record for record in store.securities_as_of(as_of)}
+    assert securities["BRK-B"].market_cap_usd == 900_000_000_000
+    store.close()
