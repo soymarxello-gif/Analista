@@ -43,3 +43,8 @@ def test_select_signals_respects_limit():
     selected = select_signals(signals, SelectionPolicy(limit=20, max_per_sector=4))
     assert len(selected) == 20
     assert selected[0].symbol == "S00"
+
+
+def test_select_signals_returns_empty_for_non_positive_limit():
+    signals = [_signal("AAA", "Tech", DecisionState.READY_FOR_NEXT_SESSION, 90.0)]
+    assert select_signals(signals, SelectionPolicy(limit=0)) == ()
