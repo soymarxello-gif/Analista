@@ -222,8 +222,9 @@ class InstitutionalStore:
         if start is not None:
             clauses.append("session >= ?")
             params.append(_iso(start))
+        # SQL con fragmentos constantes; los valores van enlazados como parámetros.
         query = (
-            f" WITH ranked AS ("
+            f"WITH ranked AS ("  # nosec B608
             f" SELECT *, ROW_NUMBER() OVER ("
             f" PARTITION BY symbol, session ORDER BY available_at DESC"
             f" ) AS row_number FROM price_bars WHERE {' AND '.join(clauses)}"
