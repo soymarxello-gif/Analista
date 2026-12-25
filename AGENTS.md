@@ -32,6 +32,7 @@ institutional/                 # motor institucional (única ruta productiva)
   sector_rotation.py           # SectorRotationEngine (informativo): ret5/ret21 mediana + breadth
   reporting.py                 # assess_report: PASS/WARN/FAIL operativo
   decision.py                  # DecisionEngine (estados de decisión)
+  selection.py                 # SelectionPolicy + select_signals (ranking técnico y tope de visibilidad)
   runtime.py                   # orquestador: universo → discovery → setup → señal → shadow
   ingestion.py                 # Nasdaq Trader/Alpaca, refresh_bars, contexto (FRED/SEC/options)
   market_data_engine.py        # adaptador MDE: load_publication(), sector_benchmarks()
