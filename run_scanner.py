@@ -29,6 +29,16 @@ def _write_json(payload: dict[str, object], path: str | None) -> None:
     print(rendered)
 
 
+def _selection_policy(config: dict[str, object]) -> SelectionPolicy:
+    """Build the visibility policy from config.yaml (safe defaults if absent)."""
+    block = config.get("selection_policy")
+    settings = block if isinstance(block, dict) else {}
+    return SelectionPolicy(
+        limit=int(settings.get("limit", 20)),
+        max_per_sector=int(settings.get("max_per_sector", 4)),
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Analista institutional swing scanner")
     parser.add_argument("--config", default=None)
@@ -42,7 +52,7 @@ def main() -> int:
         "--refresh-candidates",
         action="store_true",
         help="Hybrid: refresh with Alpaca SIP the tickers that pass discovery",
-    )    
+    )
     parser.add_argument("--import-bundle", default=None, help="Import a deterministic institutional JSON bundle")
     parser.add_argument("--symbols", default=None, help="Comma-separated live-ingestion scope; default is full universe")
     parser.add_argument("--json-out", default=None)
@@ -86,14 +96,14 @@ def main() -> int:
             if candidates:
                 refresh = ingestor.refresh_bars(candidates, as_of=as_of)
                 ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
-        result = InstitutionalRuntime(store, configuration=config).run(as_of)       
+        result = InstitutionalRuntime(store, configuration=config).run(as_of)
         context_ingestion = None
         if args.ingest_live:
             context_ingestion = ingestor.ingest_context(
                 [signal.symbol for signal in result.signals], as_of=as_of
             ).__dict__
         annotated = ContextAdvisory(store).annotate(result.signals, as_of)
-        policy = SelectionPolicy()
+        policy = _selection_policy(config)
         visible = select_signals(annotated, policy)
         payload = {
             **result.to_dict(),
