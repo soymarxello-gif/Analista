@@ -12,6 +12,7 @@ logs/
 cache/
 *.cache
 reports/
+temp/
 Analista*.zip
 .streamlit/secrets.toml
 .DS_Store
