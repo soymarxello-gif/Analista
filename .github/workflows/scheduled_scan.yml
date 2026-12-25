@@ -22,8 +22,8 @@ jobs:
       APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
       APCA_DATA_FEED: sip
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt -r requirements-cloud.txt
@@ -74,7 +74,7 @@ jobs:
           else
             echo "Email skipped: missing report or SMTP secrets"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && hashFiles('reports/latest_scan.json') != ''
         with:
           name: institutional-report-${{ github.run_id }}
