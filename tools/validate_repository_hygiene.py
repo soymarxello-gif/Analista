@@ -1,64 +1,161 @@
 from __future__ import annotations
 
-import subprocess
+import sqlite3
+from contextlib import closing
+from datetime import date, datetime, time
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN_PREFIXES = ("cache/", "logs/", "reports/")
-BACKTESTING_PREFIX = "backtesting/"
-FORBIDDEN_ROOT_NAMES = {
-    "CONFIG_FRAGMENT_ADD_TO_CONFIG_YAML.txt",
-    "CONFIG_FRAGMENT_OPTIONS_FLOW.yaml",
-    "LOCAL_SYNC_STATUS.txt",
-    "README_PATCH.txt",
-}
+from .models import AssetType, PriceBar, SecurityRecord
+from .store import InstitutionalStore
+
+SOURCE = "MARKET_DATA_ENGINE"
+FEED = "MDE"
+NEW_YORK_TZ = ZoneInfo("America/New_York")
 
 
-def tracked_files() -> tuple[str, ...]:
-    result = subprocess.run(
-        ["git", "ls-files"],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
+def _symbol(ticker: str) -> str:
+    return ticker.strip().upper().replace(".", "-")
+
+
+def _asset_type(value: str | None) -> AssetType:
+    return AssetType.ETF if (value or "").strip().lower() == "etf" else AssetType.COMMON_STOCK
+
+
+def _session(value: str) -> datetime:
+    return datetime.combine(date.fromisoformat(value), time.min, tzinfo=NEW_YORK_TZ)
+
+
+def _available_at(session: datetime) -> datetime:
+    """Barra diaria disponible tras el cierre de Nueva York (17:00 ET)."""
+    return datetime.combine(session.date(), time(17, 0), tzinfo=NEW_YORK_TZ)
+
+
+def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
+    close = float(row["close"])
+    adjusted_close = row["adjusted_close"]
+    scale, adjusted = 1.0, False
+    if adjusted_close is not None and close > 0 and float(adjusted_close) > 0:
+        adjusted_close = float(adjusted_close)
+        scale = adjusted_close / close
+        adjusted = True
+    return (
+        float(row["open"]) * scale,
+        float(row["high"]) * scale,
+        float(row["low"]) * scale,
+        float(adjusted_close) if adjusted else close,
+        adjusted,
     )
-    return tuple(line for line in result.stdout.splitlines() if line)
 
 
-def hygiene_violations(paths: tuple[str, ...]) -> tuple[str, ...]:
-    violations = []
-    for path in paths:
-        name = Path(path).name
-        if path.startswith(FORBIDDEN_PREFIXES):
-            violations.append(path)
-        elif "/" not in path and (path in FORBIDDEN_ROOT_NAMES or name.startswith("Analista_patch_") or name == "Analista_MVP.zip"):
-            violations.append(path)
-        elif path in {"engine/SCANNER_ENGINE_OPTIONS_PATCH_NOTES.txt", "ui/DASHBOARD_OPTIONS_COLUMNS_NOTE.txt"}:
-            violations.append(path)
-    return tuple(sorted(violations))
+def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_bar_date: str) -> dict[str, int]:
+    """Carga una publicación MDE ya validada en la store de Analista.
+
+    Solo ingiere barras con `date <= latest_bar_date`; la disponibilidad point-in-time
+    queda en 17:00 ET de cada sesión.
+    """
+    session = _session(latest_bar_date)
+    available_at = _available_at(session)
+    securities = 0
+    bars = 0
+    with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+
+        market_caps = {
+            _symbol(row["ticker"]): row["market_cap"]
+            for row in conn.execute(
+                """
+                SELECT ticker, market_cap FROM fundamentals_snapshot f
+                WHERE market_cap IS NOT NULL AND as_of_date = (
+                    SELECT MAX(as_of_date) FROM fundamentals_snapshot g
+                    WHERE g.ticker = f.ticker AND g.as_of_date <= ?
+                )
+                """,
+                (latest_bar_date,),
+            )
+        }
+
+        records: list[SecurityRecord] = []
+        for row in conn.execute(
+            "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active FROM assets"
+        ):
+            symbol = _symbol(row["ticker"])
+            if not symbol:
+                continue
+            records.append(
+                SecurityRecord(
+                    symbol=symbol,
+                    asset_type=_asset_type(row["asset_type"]),
+                    exchange=(row["exchange"] or "").strip().upper(),
+                    currency=(row["currency"] or "USD").strip().upper(),
+                    active=bool(row["is_active"]),
+                    valid_from=session,
+                    valid_to=None,
+                    available_at=available_at,
+                    market_cap_usd=market_caps.get(symbol),
+                    sector=row["sector"] or None,
+                    industry=row["industry"] or None,
+                    name=row["name"] or None,
+                    source=SOURCE,
+                )
+            )
+        store.put_security_records(records)
+        securities = len(records)
+
+        batch: list[PriceBar] = []
+        for row in conn.execute(
+            "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
+            "FROM daily_bars WHERE date <= ? ORDER BY ticker, date",
+            (latest_bar_date,),
+        ):
+            open_, high_, low_, close_, adjusted = _ohlc(row)
+            if (
+                min(open_, high_, low_, close_) <= 0
+                or high_ < max(open_, close_, low_)
+                or low_ > min(open_, close_, high_)
+            ):
+                continue
+            volume = int(round(float(row["volume"] or 0)))
+            if volume < 0:
+                continue
+            batch.append(
+                PriceBar(
+                    symbol=_symbol(row["ticker"]),
+                    session=_session(row["date"]),
+                    open=open_, high=high_, low=low_, close=close_, volume=volume,
+                    available_at=_available_at(_session(row["date"])),
+                    source=SOURCE,
+                    feed=FEED,
+                    adjusted=adjusted,
+                )
+            )
+            if len(batch) >= 10_000:
+                store.put_price_bars(batch)
+                bars += len(batch)
+                batch = []
+        if batch:
+            store.put_price_bars(batch)
+            bars += len(batch)
+
+    return {"securities": securities, "bars": bars}
 
 
-def backtesting_artifacts(paths: tuple[str, ...]) -> tuple[str, ...]:
-    """Detect versioned backtesting artifacts without deleting them."""
-    return tuple(sorted(path for path in paths if path.startswith(BACKTESTING_PREFIX)))
-
-
-def main() -> int:
-    tracked = tracked_files()
-    violations = hygiene_violations(tracked)
-    backtesting = backtesting_artifacts(tracked)
-    if backtesting:
-        formatted = "\n".join(f"- {path}" for path in backtesting)
-        print(
-            "WARNING: backtesting artifacts are tracked (detection only, no deletion):\n"
-            f"{formatted}"
-        )
-    if violations:
-        formatted = "\n".join(f"- {path}" for path in violations)
-        raise SystemExit(f"Generated or obsolete artifacts are tracked:\n{formatted}")
-    print("OK repository hygiene: no generated caches, reports, logs, or obsolete patch artifacts are tracked")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+def sector_benchmarks(db_path: str | Path) -> dict[str, str]:
+    """Map MDE canonical sectors to their SECTOR_ETF reference symbols."""
+    try:
+        with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT symbol, canonical_sector FROM reference_instruments "
+                "WHERE reference_type = 'SECTOR_ETF' AND canonical_sector IS NOT NULL"
+            )
+            mapping: dict[str, str] = {}
+            for row in rows:
+                sector = str(row["canonical_sector"] or "").strip()
+                symbol = str(row["symbol"] or "").strip().upper()
+                if sector and symbol:
+                    mapping[sector] = symbol
+            return mapping
+    except sqlite3.Error:
+        return {}
