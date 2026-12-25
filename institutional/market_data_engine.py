@@ -49,7 +49,11 @@ def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
 
 
 def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_bar_date: str) -> dict[str, int]:
-    """Carga una publicación MDE ya validada en la store de Analista."""
+    """Carga una publicación MDE ya validada en la store de Analista.
+
+    Solo ingiere barras con `date <= latest_bar_date`; la disponibilidad point-in-time
+    queda en 17:00 ET de cada sesión.
+    """
     session = _session(latest_bar_date)
     available_at = _available_at(session)
     securities = 0
@@ -59,7 +63,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
         conn.execute("PRAGMA query_only=ON")
 
         market_caps = {
-            row["ticker"]: row["market_cap"]
+            _symbol(row["ticker"]): row["market_cap"]
             for row in conn.execute(
                 """
                 SELECT ticker, market_cap FROM fundamentals_snapshot f
@@ -89,7 +93,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
                     valid_from=session,
                     valid_to=None,
                     available_at=available_at,
-                    market_cap_usd=market_caps.get(row["ticker"]),
+                    market_cap_usd=market_caps.get(symbol),
                     sector=row["sector"] or None,
                     industry=row["industry"] or None,
                     name=row["name"] or None,
@@ -101,7 +105,9 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
 
         batch: list[PriceBar] = []
         for row in conn.execute(
-            "SELECT ticker, date, open, high, low, close, adjusted_close, volume FROM daily_bars ORDER BY ticker, date"
+            "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
+            "FROM daily_bars WHERE date <= ? ORDER BY ticker, date",
+            (latest_bar_date,),
         ):
             open_, high_, low_, close_, adjusted = _ohlc(row)
             if (
