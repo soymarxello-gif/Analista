@@ -77,8 +77,8 @@ class DecisionEngine:
         return DecisionResult(
             state=state,
             setup_quality=value.setup_quality,
-            data_confidence=data_confidence,
+            data_confidence=round(data_confidence, 2),
             regime_risk=value.regime_risk,
-            execution_readiness=readiness,
+            execution_readiness=round(readiness, 2),
             reasons=tuple(reasons),
         )
