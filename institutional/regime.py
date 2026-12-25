@@ -55,17 +55,17 @@ class MarketRegimeEngine:
             bars = store.bars_as_of(symbol, as_of)
             closes = [bar.close for bar in bars]
             key = symbol.lower()
-            diagnostics[f"{key}_close"] = round(closes[-1], 4) if closes else None
             if len(closes) < 50:
                 reasons.append(f"{key}_history_unavailable")
                 continue
+            diagnostics[f"{key}_close"] = round(closes[-1], 2)
             ema50 = ema(closes, 50)
-            diagnostics[f"{key}_ema50"] = round(ema50, 4)
+            diagnostics[f"{key}_ema50"] = round(ema50, 2)
             components[f"{key}_above_ema50"] = closes[-1] > ema50
             weights[f"{key}_above_ema50"] = 1.0
             if len(closes) >= 200:
                 ema200 = ema(closes, 200)
-                diagnostics[f"{key}_ema200"] = round(ema200, 4)
+                diagnostics[f"{key}_ema200"] = round(ema200, 2)
                 components[f"{key}_above_ema200"] = closes[-1] > ema200
                 weights[f"{key}_above_ema200"] = 1.0
 
@@ -81,7 +81,7 @@ class MarketRegimeEngine:
                 break
         if vix_bars:
             vix = vix_bars[-1].close
-            diagnostics["vix"] = round(vix, 4)
+            diagnostics["vix"] = round(vix, 2)
             components["vix_below_high"] = vix < self.VIX_HIGH
             weights["vix_below_high"] = 1.0
             components["vix_below_low"] = vix < self.VIX_LOW
