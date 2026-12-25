@@ -28,6 +28,8 @@ def _text(value: object) -> str:
 
 def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, str]:
     signals = list(payload.get("signals") or [])
+    visible_count = payload.get("visible_signal_count", len(signals))
+    total_count = payload.get("signal_count", len(signals))
     ingestion = payload.get("ingestion") or {}
     funnel = payload.get("funnel") or {}
     status = str(payload.get("status") or "UNKNOWN")
@@ -72,7 +74,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         or "sin datos"
     )
 
-    subject = f"Analista | Scan {session} | {report_status} | {len(signals)} señales"
+    subject = f"Analista | Scan {session} | {report_status} | {visible_count} señales"
 
     lines = [
         f"Estado del informe: {report_detail}",
@@ -81,7 +83,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         f"Rotación sectorial (top 5): {rotation_text}",
         f"Estado: {status}",
         f"Universo: {payload.get('universe_count')} · discovery: {payload.get('discovery_count')} · "
-        f"Señales: {payload.get('visible_signal_count')} visibles de {payload.get('signal_count')} totales"
+        f"Señales: {visible_count} visibles de {total_count} totales",
         f"Ingesta: {ingestion.get('source') or ingestion.get('feed') or '—'} · "
         f"estado: {ingestion.get('status', '—')}",
         f"Señales por estado: {count_text}",
@@ -91,7 +93,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
     if run_url:
         lines.append(f"Run: {run_url}")
     lines.append("")
-    lines.append(f"Top {len(shown)} de {len(signals)} señales:")
+    lines.append(f"Top {len(shown)} de {visible_count} visibles ({total_count} totales):")
     for signal in shown:
         meta = signal.get("metadata") or {}
         lines.append(
@@ -133,7 +135,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
     <p style="margin:0 0 12px"><strong>Régimen de mercado (informativo):</strong> {_text(regime_text)}</p>
     <p style="margin:0 0 12px"><strong>Rotación sectorial (top 5):</strong> {_text(rotation_text)}</p>
     <p style="margin:0 0 12px;color:#6b7280">Estado <strong>{_text(status)}</strong> · universo {_text(payload.get('universe_count'))} ·
-      discovery {_text(payload.get('discovery_count'))} · señales {_text(payload.get('signal_count'))}</p>
+      discovery {_text(payload.get('discovery_count'))} · señales {_text(visible_count)} visibles de {_text(total_count)}</p>
     <p style="margin:0 0 12px">Ingesta: <strong>{_text(ingestion.get('source') or ingestion.get('feed') or '—')}</strong>
       ({_text(ingestion.get('status', '—'))})</p>
     <p style="margin:0 0 12px">Señales por estado: {_text(count_text)}</p>
@@ -155,8 +157,8 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         {''.join(rows) or "<tr><td colspan='9' style='padding:12px;color:#6b7280'>Sin señales en esta corrida.</td></tr>"}
       </tbody>
     </table>
-    <p style="margin:12px 0 0;color:#6b7280;font-size:12px">Mostrando {len(shown)} de {len(signals)} señales.
-      El feed MDE no es execution-grade: sin refresco SIP los setups quedan en DATA_BLOCKED.</p>
+    <p style="margin:12px 0 0;color:#6b7280;font-size:12px">Mostrando {len(shown)} de {_text(visible_count)} visibles
+      ({_text(total_count)} totales). El feed MDE no es execution-grade: sin refresco SIP los setups quedan en DATA_BLOCKED.</p>
     {link}
   </div>
 </body>
@@ -192,6 +194,7 @@ def send_email(
         smtp.ehlo()
         smtp.login(sender, password)
         smtp.send_message(message)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Email the institutional scan report")
