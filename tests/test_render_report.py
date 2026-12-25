@@ -11,6 +11,7 @@ def test_render_includes_signal_rows_and_escapes_values():
         "universe_count": 2,
         "discovery_count": 1,
         "signal_count": 1,
+        "visible_signal_count": 1,
         "ingestion": {"status": "COMPLETE", "source": "MARKET_DATA_ENGINE"},
         "funnel": {"eligible": 2},
         "signals": [
@@ -43,3 +44,6 @@ def test_render_includes_signal_rows_and_escapes_values():
     assert "required_data_not_execution_grade" in document
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in document
     assert "<script>alert(1)</script>" not in document
+    assert "visible_signal_count" in document
+    # regresión: ninguna fila queda fuera de una tabla
+    assert "</table>\n<tr>" not in document
