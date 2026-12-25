@@ -3,6 +3,7 @@
 ## Cambio de comportamiento
 
 - Selección y ranking basados exclusivamente en elegibilidad confirmada y setup técnico.
+- La selección visible limita a 20 señales y 4 por sector (`institutional/selection.py`); el store conserva todas las señales persistidas para outcomes y walk-forward (la selección es solo de presentación).
 - Macro, fundamentales, earnings, opciones y sentimiento quedan fuera del score de selección.
 - Contexto ausente se informa con mensajes explícitos como `Sin datos de opciones`.
 - Ningún dato contextual ausente o adverso cambia el score, la señal o la elegibilidad.
