@@ -11,7 +11,7 @@ import ssl
 from email.message import EmailMessage
 from pathlib import Path
 
-MAX_SIGNALS = 25
+MAX_SIGNALS = 20
 PRIORITY_STATES = (
     "TRIGGER_CONFIRMED",
     "READY_FOR_NEXT_SESSION",
@@ -81,7 +81,7 @@ def compose(payload: dict[str, object], run_url: str = "") -> tuple[str, str, st
         f"Rotación sectorial (top 5): {rotation_text}",
         f"Estado: {status}",
         f"Universo: {payload.get('universe_count')} · discovery: {payload.get('discovery_count')} · "
-        f"señales: {payload.get('signal_count')}",
+        f"Señales: {payload.get('visible_signal_count')} visibles de {payload.get('signal_count')} totales"
         f"Ingesta: {ingestion.get('source') or ingestion.get('feed') or '—'} · "
         f"estado: {ingestion.get('status', '—')}",
         f"Señales por estado: {count_text}",
