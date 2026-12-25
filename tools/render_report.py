@@ -64,6 +64,7 @@ def _regime_section(payload: dict[str, object]) -> str:
     diagnostic_rows = "".join(
         f"<tr><td>{_cell(name)}</td><td>{_cell(value)}</td></tr>"
         for name, value in sorted(diagnostics.items())
+        if value is not None
     )
     reasons = "; ".join(str(reason) for reason in regime.get("reasons") or [])
     reason_text = f" · {_cell(reasons)}" if reasons else ""
@@ -151,6 +152,7 @@ def render(payload: dict[str, object]) -> str:
         f"<table>\n<tr><th>clave</th><th>valor</th></tr>\n{funnel_rows}\n</table>\n"
         "<h2>Signals</h2>\n"
         f"<table>\n<tr>{header_cells}</tr>\n{''.join(signal_rows)}\n</table>\n"
+        f"<tr><th>visible_signal_count</th><td>{_cell(payload.get('visible_signal_count'))}</td></tr>\n"
         "<h2>Errors</h2>\n"
         f"<ul>{error_rows}</ul>\n"
         "</body>\n</html>\n"
