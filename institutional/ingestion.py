@@ -374,11 +374,8 @@ class InstitutionalIngestor:
                     },
                 )
                 stored += 1
-            except (IngestionError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
-                if "403" in str(exc):
-                    errors.append("ALPACA_OPTIONS:permission_denied:HTTP 403")
-                    break
-                errors.append(f"ALPACA_OPTIONS:{symbol}:{exc}")
+            except (IngestionError, KeyError, StopIteration, TypeError, ValueError) as exc:
+                errors.append(f"FRED_ALFRED:{series}:{exc}")
         self.store.record_source_health(
             "FRED_ALFRED",
             as_of,
@@ -498,6 +495,9 @@ class InstitutionalIngestor:
                 )
                 stored += 1
             except (IngestionError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+                if "403" in str(exc):
+                    errors.append("ALPACA_OPTIONS:permission_denied:HTTP 403")
+                    break
                 errors.append(f"ALPACA_OPTIONS:{symbol}:{exc}")
         self.store.record_source_health(
             "ALPACA_OPTIONS",
