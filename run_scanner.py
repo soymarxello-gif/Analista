@@ -11,6 +11,7 @@ from institutional.ingestion import IngestionError, InstitutionalIngestor
 from institutional.market_data_engine import load_publication, sector_benchmarks
 from institutional.reporting import assess_report
 from institutional.runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
+from institutional.selection import SelectionPolicy, select_signals
 from institutional.store import InstitutionalStore
 
 
@@ -92,14 +93,24 @@ def main() -> int:
                 [signal.symbol for signal in result.signals], as_of=as_of
             ).__dict__
         annotated = ContextAdvisory(store).annotate(result.signals, as_of)
+        policy = SelectionPolicy()
+        visible = select_signals(annotated, policy)
         payload = {
             **result.to_dict(),
-            "signals": [serialize_signal(signal) for signal in annotated],
+            "signals": [serialize_signal(signal) for signal in visible],
+            "visible_signal_count": len(visible),
+            "selection": {
+                "limit": policy.limit,
+                "max_per_sector": policy.max_per_sector,
+                "total_signals": result.signal_count,
+                "visible_signals": len(visible),
+            },
             "ingestion": ingestion,
             "context_ingestion": context_ingestion,
             "selection_policy": "TECHNICAL_SETUP_ONLY_CONTEXT_ADVISORY",
             "store_counts": store.table_counts(),
         }
+        payload["funnel"] = {**result.funnel, "signals_visible": len(visible)}
         payload["report"] = assess_report(payload)
         _write_json(payload, args.json_out)
         return 0 if result.status.startswith("COMPLETED") else 2
