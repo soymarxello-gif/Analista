@@ -20,6 +20,14 @@ from .universe import UniverseBuilder, UniverseSnapshot
 from .walkforward import ResearchObservation, RollingWalkForward
 
 
+def _r2(value: float | None) -> float | None:
+    return None if value is None else round(float(value), 2)
+
+
+def _r2_metadata(metadata: dict[str, object]) -> dict[str, object]:
+    return {key: (round(value, 2) if isinstance(value, float) else value) for key, value in metadata.items()}
+
+
 @dataclass(frozen=True)
 class RunResult:
     run_id: str
@@ -251,6 +259,16 @@ class InstitutionalRuntime:
         stochastic = 100.0 * (closes[-1] - min(bar.low for bar in window)) / max(
             1e-12, max(bar.high for bar in window) - min(bar.low for bar in window)
         )
+        trigger_price = round(trigger, 2)
+        stop_price = round(stop, 2)
+        if stop_price >= trigger_price:
+            stop_price = round(trigger_price - 0.01, 2)
+        maximum_entry_price = round(maximum_entry, 2)
+        if maximum_entry_price < trigger_price:
+            maximum_entry_price = trigger_price
+        target_price = round(target, 2)
+        if target_price <= maximum_entry_price:
+            target_price = round(maximum_entry_price + 0.01, 2)
         extended_rs63 = any(
             value is not None and value > 40.0
             for value in (features.market_rs63_pct, features.sector_rs63_pct)
@@ -275,14 +293,14 @@ class InstitutionalRuntime:
             available_at=as_of,
             setup_type=setup_type,
             state=decision.state,
-            setup_quality=quality,
-            data_confidence=decision.data_confidence,
+            setup_quality=round(quality, 2),
+            data_confidence=round(decision.data_confidence, 2),
             regime_risk=decision.regime_risk,
-            execution_readiness=decision.execution_readiness,
-            trigger_price=round(trigger, 4),
-            stop_price=round(stop, 4),
-            target_price=round(target, 4),
-            maximum_entry=round(maximum_entry, 4),
+            execution_readiness=round(decision.execution_readiness, 2),
+            trigger_price=trigger_price,
+            stop_price=stop_price,
+            target_price=target_price,
+            maximum_entry=maximum_entry_price,
             expiration_sessions=5,
             maximum_holding_sessions=20,
             model_version=f"{self.VERSION}+{self.discovery.VERSION}+{self.decision.VERSION}",
@@ -299,7 +317,7 @@ class InstitutionalRuntime:
                     )
                 )
             ),
-            metadata={
+            metadata=_r2_metadata({
                 "calibration_status": "UNCALIBRATED_RESEARCH_SCORE",
                 "sector": sector,
                 "close": features.close,
@@ -336,7 +354,7 @@ class InstitutionalRuntime:
                 "regime_diagnostics": regime.diagnostics,
                 "regime_reasons": list(regime.reasons),
                 "eligibility_warnings": list(eligibility_warnings),
-            },
+            }),
         )
 
     @staticmethod
@@ -380,7 +398,7 @@ class InstitutionalRuntime:
             maximum -= 4.0
         elif sector_score >= 0.70:
             score += 4.0
-        return round(min(100.0, max(0.0, score) * 100.0 / maximum), 4)
+        return round(min(100.0, max(0.0, score) * 100.0 / maximum), 2)
         
     def _sector_bars(self, sector: str | None, as_of: datetime) -> list[PriceBar] | None:
         mapping = self.configuration.get("sector_benchmarks", {})
