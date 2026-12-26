@@ -12,13 +12,24 @@ stochastic 14/3/3) so historical outputs remain comparable.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
+import exchange_calendars as xcals
 import numpy as np
 import pandas as pd
 
 from .models import PriceBar
 
 INDICATOR_VERSION = "technical-indicators-1"
+
+XNYS = xcals.get_calendar("XNYS")
+WEEKLY_MACD_KEYS = (
+    "weekly_period_end",
+    "weekly_macd_line",
+    "weekly_macd_signal",
+    "weekly_macd_hist",
+    "weekly_macd_hist_delta",
+)
 
 RETURN_PERIODS = (1, 5, 21, 63, 126, 252)
 SMA_PERIODS = (20, 50, 150, 200)
@@ -126,6 +137,70 @@ def _clean(value: object) -> float | str | None:
         number = float(value)
         return None if math.isnan(number) or math.isinf(number) else number
     return value
+
+
+@lru_cache(maxsize=32)
+def last_completed_week_end(latest_market_date: str) -> pd.Timestamp:
+    """Friday label of the latest fully completed XNYS week (mirrors MDE)."""
+    latest = pd.Timestamp(latest_market_date).normalize()
+    period = latest.to_period("W-FRI")
+    sessions = XNYS.sessions_in_range(period.start_time.normalize(), period.end_time.normalize())
+    if len(sessions):
+        final_session = pd.Timestamp(sessions[-1]).tz_localize(None).normalize()
+        if latest >= final_session:
+            return period.end_time.normalize()
+    return (period - 1).end_time.normalize()
+
+
+def weekly_macd(
+    bars: list[PriceBar],
+    *,
+    fast: int = 12,
+    slow: int = 26,
+    signal: int = 9,
+) -> dict[str, float | str | None]:
+    """Latest weekly MACD (W-FRI, completed weeks) over the adjusted close."""
+    empty: dict[str, float | str | None] = {key: None for key in WEEKLY_MACD_KEYS}
+    if not bars:
+        return empty
+
+    frame = pd.DataFrame(
+        {
+            "session": [bar.session for bar in bars],
+            "close": [float(bar.close) for bar in bars],
+        }
+    ).sort_values("session").reset_index(drop=True)
+
+    sessions = (
+        pd.to_datetime(frame["session"])
+        .dt.tz_convert("America/New_York")
+        .dt.tz_localize(None)
+    )
+    dates = sessions.dt.normalize()
+    week_end = dates.dt.to_period("W-FRI").dt.end_time.dt.normalize()
+
+    cutoff = last_completed_week_end(dates.max().date().isoformat())
+    work = pd.DataFrame({"close": frame["close"], "week_end": week_end})
+    work = work.loc[work["week_end"] <= cutoff]
+    if work.empty:
+        return empty
+
+    weekly = work.groupby("week_end", sort=True).tail(1).reset_index(drop=True)
+    closes = weekly["close"].astype(float)
+    line = (
+        closes.ewm(span=fast, adjust=False, min_periods=fast).mean()
+        - closes.ewm(span=slow, adjust=False, min_periods=slow).mean()
+    )
+    sig = line.ewm(span=signal, adjust=False, min_periods=signal).mean()
+    hist = line - sig
+    delta = hist.diff()
+    return {
+        "weekly_period_end": weekly["week_end"].iloc[-1].date().isoformat(),
+        "weekly_macd_line": _clean(line.iloc[-1]),
+        "weekly_macd_signal": _clean(sig.iloc[-1]),
+        "weekly_macd_hist": _clean(hist.iloc[-1]),
+        "weekly_macd_hist_delta": _clean(delta.iloc[-1]),
+    }
 
 
 def latest_indicators(bars: list[PriceBar]) -> dict[str, float | str | None]:
