@@ -31,20 +31,23 @@ def _available_at(session: datetime) -> datetime:
     return datetime.combine(session.date(), time(17, 0), tzinfo=NEW_YORK_TZ)
 
 
-def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool]:
-    close = float(row["close"])
+def _ohlc(row: sqlite3.Row) -> tuple[float, float, float, float, bool, float, float]:
+    raw_close = float(row["close"])
     adjusted_close = row["adjusted_close"]
     scale, adjusted = 1.0, False
-    if adjusted_close is not None and close > 0 and float(adjusted_close) > 0:
+    if adjusted_close is not None and raw_close > 0 and float(adjusted_close) > 0:
         adjusted_close = float(adjusted_close)
-        scale = adjusted_close / close
+        scale = adjusted_close / raw_close
         adjusted = True
+    analysis_close = float(adjusted_close) if adjusted else raw_close
     return (
         float(row["open"]) * scale,
         float(row["high"]) * scale,
         float(row["low"]) * scale,
-        float(adjusted_close) if adjusted else close,
+        analysis_close,
         adjusted,
+        raw_close,
+        scale,
     )
 
 
@@ -109,7 +112,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             "FROM daily_bars WHERE date <= ? ORDER BY ticker, date",
             (latest_bar_date,),
         ):
-            open_, high_, low_, close_, adjusted = _ohlc(row)
+            open_, high_, low_, close_, adjusted, raw_close, adjustment_factor = _ohlc(row)
             if (
                 min(open_, high_, low_, close_) <= 0
                 or high_ < max(open_, close_, low_)
@@ -128,6 +131,8 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
                     source=SOURCE,
                     feed=FEED,
                     adjusted=adjusted,
+                    raw_close=raw_close,
+                    adjustment_factor=adjustment_factor,
                 )
             )
             if len(batch) >= 10_000:
