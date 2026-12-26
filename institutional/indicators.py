@@ -68,6 +68,8 @@ def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
             "close": [float(bar.close) for bar in bars],
             "volume": [float(bar.volume) for bar in bars],
             "adjusted": [bool(bar.adjusted) for bar in bars],
+            "raw_close": [bar.raw_close for bar in bars],
+            "adjustment_factor": [bar.adjustment_factor for bar in bars],
         }
     ).sort_values("session").reset_index(drop=True)
 
@@ -77,7 +79,10 @@ def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
 
     out["close"] = close
     out["volume"] = volume
-    out["dollar_volume"] = close * volume
+    raw_close_series = pd.to_numeric(frame["raw_close"], errors="coerce")
+    factor_series = pd.to_numeric(frame["adjustment_factor"], errors="coerce")
+    effective_raw = raw_close_series.where(raw_close_series.gt(0), close)
+    out["dollar_volume"] = effective_raw * volume
     for period in RETURN_PERIODS:
         out[f"return_{period}d"] = close.pct_change(period)
     for period in SMA_PERIODS:
@@ -110,6 +115,7 @@ def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
     out["price_basis"] = [
         "adjusted_close" if flag else "raw_close_fallback" for flag in frame["adjusted"]
     ]
+    out["adjustment_factor"] = factor_series.where(factor_series.gt(0), close / effective_raw)
     return out.replace([np.inf, -np.inf], np.nan)
 
 
