@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from .decision import DecisionEngine, DecisionInput
 from .features import DiscoveryEngine, DiscoveryFeatures, ema
+from .indicators import INDICATOR_VERSION, latest_indicators
 from .models import DataStatus, PriceBar, SignalEvent
 from .outcomes import OutcomeEvaluator
 from .regime import MarketRegime, MarketRegimeEngine
@@ -285,6 +286,7 @@ class InstitutionalRuntime:
                 regime_risk=regime.risk,
             )
         )
+        technical_indicators = latest_indicators(bars)
         identity = "|".join((features.symbol, as_of.isoformat(), features.feature_hash, configuration_hash))
         return SignalEvent(
             signal_id=str(uuid5(NAMESPACE_URL, identity)),
@@ -354,6 +356,8 @@ class InstitutionalRuntime:
                 "regime_diagnostics": regime.diagnostics,
                 "regime_reasons": list(regime.reasons),
                 "eligibility_warnings": list(eligibility_warnings),
+                "indicator_version": INDICATOR_VERSION,
+                "technical_indicators": technical_indicators,
             }),
         )
 
