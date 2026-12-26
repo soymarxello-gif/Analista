@@ -1,0 +1,134 @@
+"""Complete technical indicator set for Analista.
+
+Analista is the single calculation engine: MDE provides the filtered dataset
+(universe, adjusted daily bars, market cap, reference instruments) and this
+module derives every technical indicator used for discovery, research and audit.
+
+Formulas mirror the Market Data Engine set (RSI14 EWM, SMA 20/50/150/200,
+EMA20, MACD 12/26/9, OBV, ATR14, momentum, relative volume, returns,
+stochastic 14/3/3) so historical outputs remain comparable.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+
+from .models import PriceBar
+
+INDICATOR_VERSION = "technical-indicators-1"
+
+RETURN_PERIODS = (1, 5, 21, 63, 126, 252)
+SMA_PERIODS = (20, 50, 150, 200)
+MOMENTUM_PERIODS = (10, 20, 63, 126, 252)
+
+
+def _rsi(close: pd.Series, period: int) -> pd.Series:
+    delta = close.diff()
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+    avg_gain = gain.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    rsi = 100 - (100 / (1 + rs))
+    return rsi.mask((avg_loss == 0) & (avg_gain > 0), 100)
+
+
+def _atr(frame: pd.DataFrame, period: int) -> pd.Series:
+    previous_close = frame["close"].shift(1)
+    true_range = pd.concat(
+        [
+            frame["high"] - frame["low"],
+            (frame["high"] - previous_close).abs(),
+            (frame["low"] - previous_close).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+    return true_range.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+
+
+def _obv(close: pd.Series, volume: pd.Series) -> pd.Series:
+    direction = np.sign(close.diff()).fillna(0)
+    return (direction * volume).cumsum()
+
+
+def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
+    """Return one row per session with the complete indicator set."""
+    if not bars:
+        raise ValueError("at least one bar is required")
+
+    frame = pd.DataFrame(
+        {
+            "session": [bar.session for bar in bars],
+            "open": [float(bar.open) for bar in bars],
+            "high": [float(bar.high) for bar in bars],
+            "low": [float(bar.low) for bar in bars],
+            "close": [float(bar.close) for bar in bars],
+            "volume": [float(bar.volume) for bar in bars],
+            "adjusted": [bool(bar.adjusted) for bar in bars],
+        }
+    ).sort_values("session").reset_index(drop=True)
+
+    close = frame["close"]
+    volume = frame["volume"]
+    out = pd.DataFrame({"session": frame["session"]})
+
+    out["close"] = close
+    out["volume"] = volume
+    out["dollar_volume"] = close * volume
+    for period in RETURN_PERIODS:
+        out[f"return_{period}d"] = close.pct_change(period)
+    for period in SMA_PERIODS:
+        out[f"sma_{period}"] = close.rolling(period, min_periods=period).mean()
+    out["ema_20"] = close.ewm(span=20, adjust=False, min_periods=20).mean()
+    out["rsi_14"] = _rsi(close, 14)
+    out["obv"] = _obv(close, volume)
+    out["atr_14"] = _atr(frame, 14)
+    out["atr_pct_14"] = out["atr_14"] / close.replace(0, np.nan)
+    for period in MOMENTUM_PERIODS:
+        out[f"mom_{period}"] = close.diff(period)
+    out["rel_volume_20"] = volume / volume.rolling(20, min_periods=20).mean()
+    out["range_pct"] = (frame["high"] - frame["low"]) / close.replace(0, np.nan)
+    out["close_position_in_range"] = (close - frame["low"]) / (
+        frame["high"] - frame["low"]
+    ).replace(0, np.nan)
+
+    ema_fast = close.ewm(span=12, adjust=False, min_periods=12).mean()
+    ema_slow = close.ewm(span=26, adjust=False, min_periods=26).mean()
+    out["macd_line"] = ema_fast - ema_slow
+    out["macd_signal"] = out["macd_line"].ewm(span=9, adjust=False, min_periods=9).mean()
+    out["macd_hist"] = out["macd_line"] - out["macd_signal"]
+
+    low_14 = frame["low"].rolling(14, min_periods=14).min()
+    high_14 = frame["high"].rolling(14, min_periods=14).max()
+    fast_k = 100.0 * (close - low_14) / (high_14 - low_14).replace(0, np.nan)
+    out["stoch_k_14_3_3"] = fast_k.rolling(3, min_periods=3).mean()
+    out["stoch_d_14_3_3"] = out["stoch_k_14_3_3"].rolling(3, min_periods=3).mean()
+
+    out["price_basis"] = [
+        "adjusted_close" if flag else "raw_close_fallback" for flag in frame["adjusted"]
+    ]
+    return out.replace([np.inf, -np.inf], np.nan)
+
+
+def _clean(value: object) -> float | str | None:
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        number = float(value)
+        return None if math.isnan(number) or math.isinf(number) else number
+    return value
+
+
+def latest_indicators(bars: list[PriceBar]) -> dict[str, float | str | None]:
+    """Return the indicator snapshot for the most recent session."""
+    frame = compute_indicators(bars)
+    row = frame.iloc[-1]
+    snapshot: dict[str, float | str | None] = {"session": row["session"].isoformat()}
+    for column in frame.columns:
+        if column == "session":
+            continue
+        snapshot[column] = _clean(row[column])
+    return snapshot
