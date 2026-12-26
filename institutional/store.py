@@ -68,6 +68,8 @@ class InstitutionalStore:
                 source TEXT NOT NULL,
                 feed TEXT NOT NULL,
                 adjusted INTEGER NOT NULL,
+                raw_close REAL,
+                adjustment_factor REAL,
                 PRIMARY KEY(symbol, session, available_at, source, feed)
             );
             CREATE TABLE IF NOT EXISTS signal_events (
@@ -117,8 +119,13 @@ class InstitutionalStore:
                 ON signal_events(symbol, decision_time);
             """
         )
-        self.connection.commit()
 
+        columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(price_bars)")}
+        if "raw_close" not in columns:
+            self.connection.execute("ALTER TABLE price_bars ADD COLUMN raw_close REAL")
+        if "adjustment_factor" not in columns:
+            self.connection.execute("ALTER TABLE price_bars ADD COLUMN adjustment_factor REAL")
+        self.connection.commit()
     def put_security_records(self, records: Iterable[SecurityRecord]) -> None:
         rows = [
             (
@@ -197,18 +204,20 @@ class InstitutionalStore:
                 b.source,
                 b.feed,
                 int(b.adjusted),
+                b.raw_close,
+                b.adjustment_factor,
             )
             for b in bars
         ]
         with self._lock:
             self.connection.executemany(
                 """INSERT OR REPLACE INTO price_bars
-                (symbol,session,available_at,open,high,low,close,volume,source,feed,adjusted)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (symbol,session,available_at,open,high,low,close,volume,source,feed,adjusted,raw_close,adjustment_factor)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 rows,
             )
             self.connection.commit()
-
+            
     def bars_as_of(
         self,
         symbol: str,
@@ -280,6 +289,8 @@ class InstitutionalStore:
             source=row["source"],
             feed=row["feed"],
             adjusted=bool(row["adjusted"]),
+            raw_close=row["raw_close"],
+            adjustment_factor=row["adjustment_factor"],
         )
 
     def put_signal(self, signal: SignalEvent) -> None:
