@@ -17,6 +17,7 @@ EXPECTED_COLUMNS = {
     "rel_volume_20", "range_pct", "close_position_in_range",
     "macd_line", "macd_signal", "macd_hist",
     "stoch_k_14_3_3", "stoch_d_14_3_3", "price_basis",
+    "stoch_k_14_3_3", "stoch_d_14_3_3", "price_basis", "adjustment_factor",
 }
 
 
@@ -76,3 +77,15 @@ def test_latest_indicators_warmup_is_null_for_long_windows():
 def test_compute_indicators_rejects_empty_input():
     with pytest.raises(ValueError):
         compute_indicators([])
+
+
+def test_dollar_volume_uses_raw_close_when_available():
+    from dataclasses import replace
+
+    bars = _bars(count=30)
+    last = replace(bars[-1], raw_close=50.0, adjustment_factor=2.0)
+    bars[-1] = last
+    frame = compute_indicators(bars)
+    row = frame.iloc[-1]
+    assert row["dollar_volume"] == pytest.approx(50.0 * last.volume)
+    assert row["adjustment_factor"] == pytest.approx(2.0)
