@@ -89,3 +89,17 @@ def test_dollar_volume_uses_raw_close_when_available():
     row = frame.iloc[-1]
     assert row["dollar_volume"] == pytest.approx(50.0 * last.volume)
     assert row["adjustment_factor"] == pytest.approx(2.0)
+
+
+def test_latest_indicators_includes_weekly_macd():
+    snapshot = latest_indicators(_bars(count=400))
+    assert snapshot["weekly_period_end"] is not None
+    assert snapshot["weekly_macd_line"] is not None
+    assert snapshot["weekly_macd_hist"] == pytest.approx(
+        snapshot["weekly_macd_line"] - snapshot["weekly_macd_signal"]
+    )
+
+
+def test_weekly_macd_is_blank_without_enough_weeks():
+    snapshot = latest_indicators(_bars(count=60))
+    assert snapshot["weekly_macd_line"] is None
