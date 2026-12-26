@@ -212,4 +212,5 @@ def latest_indicators(bars: list[PriceBar]) -> dict[str, float | str | None]:
         if column == "session":
             continue
         snapshot[column] = _clean(row[column])
+    snapshot.update(weekly_macd(bars))
     return snapshot
