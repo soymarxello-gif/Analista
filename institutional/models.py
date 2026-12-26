@@ -98,6 +98,8 @@ class PriceBar:
     source: str
     feed: str
     adjusted: bool
+    raw_close: float | None = None
+    adjustment_factor: float | None = None
 
     def __post_init__(self) -> None:
         require_utc(self.session, "session")
@@ -110,6 +112,10 @@ class PriceBar:
             raise ValueError("low is inconsistent")
         if self.volume < 0:
             raise ValueError("volume cannot be negative")
+        if self.raw_close is not None and self.raw_close <= 0:
+            raise ValueError("raw_close must be positive")
+        if self.adjustment_factor is not None and self.adjustment_factor <= 0:
+            raise ValueError("adjustment_factor must be positive")
 
 
 @dataclass(frozen=True)
