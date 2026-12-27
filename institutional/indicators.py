@@ -4,8 +4,8 @@ Analista is the single calculation engine: MDE provides the filtered dataset
 (universe, adjusted daily bars, market cap, reference instruments) and this
 module derives every technical indicator used for discovery, research and audit.
 
-Formulas mirror the Market Data Engine set (RSI14 EWM, SMA 20/50/150/200,
-EMA20, MACD 12/26/9, OBV, ATR14, momentum, relative volume, returns,
+Formulas mirror the Market Data Engine set (RSI 6/14 EWM, SMA 20/50/150/200,
+EMA 20/50/200, MACD 12/26/9, OBV, ATR14, momentum, relative volume, returns,
 stochastic 14/3/3) so historical outputs remain comparable.
 """
 
