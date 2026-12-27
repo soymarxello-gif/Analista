@@ -13,6 +13,7 @@ EXPECTED_COLUMNS = {
     "session", "close", "volume", "dollar_volume",
     "return_1d", "return_5d", "return_21d", "return_63d", "return_126d", "return_252d",
     "sma_20", "sma_50", "sma_150", "sma_200", "ema_20", "rsi_14", "obv",
+    "rsi_6", "ema_50", "ema_200"
     "atr_14", "atr_pct_14", "mom_10", "mom_20", "mom_63", "mom_126", "mom_252",
     "rel_volume_20", "range_pct", "close_position_in_range",
     "macd_line", "macd_signal", "macd_hist",
