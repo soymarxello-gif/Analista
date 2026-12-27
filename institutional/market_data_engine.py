@@ -79,12 +79,21 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             )
         }
 
+        asset_columns = {row["name"] for row in conn.execute("PRAGMA table_info(assets)")}
+        has_universe_source = "universe_source" in asset_columns
+        asset_query = (
+            "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active"
+            + (", universe_source" if has_universe_source else "")
+            + " FROM assets"
+        )
+
         records: list[SecurityRecord] = []
-        for row in conn.execute(
-            "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active FROM assets"
-        ):
+        for row in conn.execute(asset_query):
             symbol = _symbol(row["ticker"])
             if not symbol:
+                continue
+            if has_universe_source and (row["universe_source"] or "").strip().lower() == "reference_etf":
+                # Los instrumentos de referencia conservan sus barras (benchmarks) pero no son securities operables.
                 continue
             records.append(
                 SecurityRecord(
