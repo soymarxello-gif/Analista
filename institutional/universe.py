@@ -16,7 +16,8 @@ class UniversePolicy:
     maximum_latest_bar_age_days: int = 10
     allowed_exchanges: frozenset[str] = frozenset({"NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS"})
     allowed_asset_types: frozenset[AssetType] = frozenset({AssetType.COMMON_STOCK, AssetType.ETF})
-
+    allowed_currencies: frozenset[str] = frozenset({"USD"})
+    
 
 @dataclass(frozen=True)
 class UniverseMember:
@@ -87,7 +88,7 @@ class UniverseBuilder:
         reasons: list[str] = []
         if not security.active:
             reasons.append("inactive_as_of")
-        if security.currency != "USD":
+        if security.currency.strip().upper() not in self.policy.allowed_currencies:
             reasons.append("non_usd")
         if security.exchange not in self.policy.allowed_exchanges:
             reasons.append("exchange_not_allowed")
