@@ -101,3 +101,21 @@ def test_missing_stock_market_cap_warns_but_does_not_remove_technical_candidate(
 
     assert [member.security.symbol for member in snapshot.members] == ["UNKNOWNCAP"]
     assert snapshot.members[0].warnings == ("stock_market_cap_unavailable",)
+
+
+def test_universe_currency_policy_defaults_to_usd_and_is_configurable():
+    store = InstitutionalStore()
+    usd = security("USD1")
+    eur = SecurityRecord(**{**security("EUR1").__dict__, "currency": "EUR"})
+    store.put_security_records([usd, eur])
+    store.put_price_bars(bars("USD1"))
+    store.put_price_bars(bars("EUR1"))
+
+    default_snapshot = UniverseBuilder(store).build(NOW)
+    assert [member.security.symbol for member in default_snapshot.members] == ["USD1"]
+    assert default_snapshot.funnel["non_usd"] == 1
+
+    relaxed = UniverseBuilder(
+        store, UniversePolicy(allowed_currencies=frozenset({"USD", "EUR"}))
+    ).build(NOW)
+    assert {member.security.symbol for member in relaxed.members} == {"USD1", "EUR1"}
