@@ -65,6 +65,51 @@ def _obv(close: pd.Series, volume: pd.Series) -> pd.Series:
     return (direction * volume).cumsum()
 
 
+def ema(values: list[float], period: int) -> float:
+    """Exponential moving average (pandas-EWM convention: first value seed)."""
+    if len(values) < period:
+        raise ValueError(f"at least {period} values required")
+    alpha = 2.0 / (period + 1.0)
+    value = float(values[0])
+    for current in values[1:]:
+        value = alpha * float(current) + (1.0 - alpha) * value
+    return value
+
+
+def calendar_weekly_closes(bars: list[PriceBar]) -> list[float]:
+    """Weekly (W-FRI) last closes aligned to the session calendar weeks."""
+    if not bars:
+        return []
+    frame = pd.DataFrame(
+        {"close": [bar.close for bar in bars]},
+        index=pd.DatetimeIndex([bar.session for bar in bars]),
+    )
+    return frame["close"].resample("W-FRI").last().dropna().astype(float).tolist()
+
+
+def weekly_trend(bars: list[PriceBar], *, fast: int = 10, slow: int = 30) -> str:
+    """Weekly trend from W-FRI closes vs EMA10/EMA30."""
+    weekly = calendar_weekly_closes(bars)
+    if len(weekly) < slow:
+        return "UNKNOWN"
+    fast_ema = ema(weekly, fast)
+    slow_ema = ema(weekly, slow)
+    if weekly[-1] > fast_ema > slow_ema:
+        return "UP"
+    if weekly[-1] < fast_ema < slow_ema:
+        return "DOWN"
+    return "SIDEWAYS"
+
+
+def relative_return(asset: list[float], benchmark: list[float], sessions: int) -> float | None:
+    """Return difference (%) versus a benchmark over a number of sessions."""
+    if len(asset) <= sessions or len(benchmark) <= sessions:
+        return None
+    asset_return = asset[-1] / asset[-sessions - 1] - 1.0
+    benchmark_return = benchmark[-1] / benchmark[-sessions - 1] - 1.0
+    return (asset_return - benchmark_return) * 100.0
+
+
 def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
     """Return one row per session with the complete indicator set."""
     if not bars:
@@ -99,6 +144,9 @@ def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
     for period in SMA_PERIODS:
         out[f"sma_{period}"] = close.rolling(period, min_periods=period).mean()
     out["ema_20"] = close.ewm(span=20, adjust=False, min_periods=20).mean()
+    out["ema_50"] = close.ewm(span=50, adjust=False, min_periods=50).mean()
+    out["ema_200"] = close.ewm(span=200, adjust=False, min_periods=200).mean()
+    out["rsi_6"] = _rsi(close, 6)
     out["rsi_14"] = _rsi(close, 14)
     out["obv"] = _obv(close, volume)
     out["atr_14"] = _atr(frame, 14)
