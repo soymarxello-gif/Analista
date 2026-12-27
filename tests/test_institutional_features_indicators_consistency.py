@@ -2,20 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from institutional.features import (
-    DiscoveryEngine,
-    calendar_weekly_closes,
-    ema,
-    relative_return,
-    weekly_trend,
-)
-from institutional.indicators import (
-    calendar_weekly_closes as indicator_weekly_closes,
-    compute_indicators,
-    ema as indicator_ema,
-    relative_return as indicator_relative_return,
-    weekly_trend as indicator_weekly_trend,
-)
+import institutional.features as feature_module
+import institutional.indicators as indicator_module
+from institutional.features import DiscoveryEngine
+from institutional.indicators import compute_indicators
 from institutional.models import PriceBar
 
 NOW = datetime(2026, 7, 21, 20, tzinfo=timezone.utc)
@@ -55,11 +45,11 @@ def test_features_are_computed_from_the_indicator_engine() -> None:
     assert features.ema200 == float(last["ema_200"])
     assert features.relative_volume20 == float(last["rel_volume_20"])
     assert features.close == float(last["close"])
-    assert features.weekly_trend == weekly_trend(bars)
+    assert features.weekly_trend == feature_module.weekly_trend(bars)
 
 
 def test_feature_helpers_are_the_indicator_implementations() -> None:
-    assert ema is indicator_ema
-    assert calendar_weekly_closes is indicator_weekly_closes
-    assert weekly_trend is indicator_weekly_trend
-    assert relative_return is indicator_relative_return
+    assert feature_module.ema is indicator_module.ema
+    assert feature_module.calendar_weekly_closes is indicator_module.calendar_weekly_closes
+    assert feature_module.weekly_trend is indicator_module.weekly_trend
+    assert feature_module.relative_return is indicator_module.relative_return
