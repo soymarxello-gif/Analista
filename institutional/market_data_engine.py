@@ -81,14 +81,17 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
 
         asset_columns = {row["name"] for row in conn.execute("PRAGMA table_info(assets)")}
         has_universe_source = "universe_source" in asset_columns
-        asset_query = (
-            "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active"
-            + (", universe_source" if has_universe_source else "")
-            + " FROM assets"
-        )
 
         records: list[SecurityRecord] = []
-        for row in conn.execute(asset_query):
+        if has_universe_source:
+            asset_rows = conn.execute(
+                "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active, universe_source FROM assets"
+            )
+        else:
+            asset_rows = conn.execute(
+                "SELECT ticker, name, asset_type, exchange, sector, industry, currency, is_active FROM assets"
+            )
+        for row in asset_rows:
             symbol = _symbol(row["ticker"])
             if not symbol:
                 continue
