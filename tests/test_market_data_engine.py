@@ -155,3 +155,25 @@ def test_load_publication_matches_market_cap_across_ticker_formats(tmp_path):
     securities = {record.symbol: record for record in store.securities_as_of(as_of)}
     assert securities["BRK-B"].market_cap_usd == 900_000_000_000
     store.close()
+
+
+def test_load_publication_excludes_reference_etfs_from_operable_securities(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE assets ADD COLUMN universe_source TEXT")
+    conn.execute("UPDATE assets SET universe_source='reference_etf' WHERE ticker='XLK'")
+    conn.execute("UPDATE assets SET universe_source='tradingview' WHERE ticker='TEST'")
+    conn.commit()
+    conn.close()
+
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 23, 14, 20, tzinfo=timezone.utc)
+    counts = load_publication(db, store, latest_bar_date="2026-12-22")
+
+    assert counts["securities"] == 2
+    assert {record.symbol for record in store.securities_as_of(as_of)} == {"TEST", "BRK-B"}
+    # Las barras del ETF de referencia siguen disponibles para benchmarks/régimen.
+    assert store.bars_as_of("XLK", as_of)[-1].close == 101.0
+    assert counts["bars"] == 4
+    store.close()
