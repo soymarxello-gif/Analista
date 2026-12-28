@@ -3,8 +3,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from institutional.models import AssetType, PriceBar, SecurityRecord
+from institutional.runtime import InstitutionalRuntime
 from institutional.store import InstitutionalStore
-from institutional.universe import UniverseBuilder, UniversePolicy
+from institutional.universe import UniverseBuilder, UniversePolicy, policy_from_config
 
 NOW = datetime(2026, 7, 21, 20, tzinfo=timezone.utc)
 
@@ -119,3 +120,40 @@ def test_universe_currency_policy_defaults_to_usd_and_is_configurable():
         store, UniversePolicy(allowed_currencies=frozenset({"USD", "EUR"}))
     ).build(NOW)
     assert {member.security.symbol for member in relaxed.members} == {"USD1", "EUR1"}
+
+
+def test_universe_market_cap_default_matches_mde_and_config_wires_filters():
+    assert UniversePolicy().minimum_stock_market_cap_usd == 2_500_000_000.0
+    policy = policy_from_config(
+        {
+            "filters": {"min_price": 12, "min_market_cap_usd": 3_000_000_000},
+            "institutional_engine": {"required_history_sessions": 220},
+        }
+    )
+    assert policy.minimum_price_usd == 12.0
+    assert policy.minimum_stock_market_cap_usd == 3_000_000_000.0
+    assert policy.minimum_history_sessions == 220
+
+
+def test_universe_excludes_stock_below_mde_market_cap_threshold():
+    store = InstitutionalStore()
+    record = security("MIDCAP", cap=2_000_000_000)
+    store.put_security_records([record])
+    store.put_price_bars(bars(record.symbol))
+
+    snapshot = UniverseBuilder(store).build(NOW)
+
+    assert not snapshot.members
+    assert snapshot.funnel["stock_market_cap_below_minimum"] == 1
+
+
+def test_runtime_uses_universe_policy_from_configuration():
+    store = InstitutionalStore()
+    store.put_security_records([security("AAA", cap=5_000_000_000)])
+    store.put_price_bars(bars("AAA"))
+
+    result = InstitutionalRuntime(
+        store, configuration={"filters": {"min_market_cap_usd": 6_000_000_000}}
+    ).run(NOW)
+
+    assert result.universe_count == 0
