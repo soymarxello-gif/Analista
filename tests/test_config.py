@@ -12,6 +12,12 @@ class UniqueKeyLoader(yaml.SafeLoader):
     pass
 
 
+def test_filters_align_with_mde_market_cap_threshold():
+    cfg = load_config()
+    assert cfg["filters"]["min_price"] == 10
+    assert cfg["filters"]["min_market_cap_usd"] == 2_500_000_000
+
+
 def construct_mapping(loader, node, deep=False):
     mapping = {}
     for key_node, value_node in node.value:
