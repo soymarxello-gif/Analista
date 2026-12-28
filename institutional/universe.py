@@ -10,7 +10,7 @@ from .store import InstitutionalStore
 @dataclass(frozen=True)
 class UniversePolicy:
     minimum_price_usd: float = 10.0
-    minimum_stock_market_cap_usd: float = 1_500_000_000.0
+    minimum_stock_market_cap_usd: float = 2_500_000_000.0
     minimum_average_dollar_volume_20d: float = 20_000_000.0
     minimum_history_sessions: int = 220
     maximum_latest_bar_age_days: int = 10
@@ -47,6 +47,31 @@ class UniverseSnapshot:
             for reason in exclusion.reasons:
                 counts[reason] = counts.get(reason, 0) + 1
         return counts
+
+
+def policy_from_config(config: dict[str, object] | None = None) -> UniversePolicy:
+    """Build the universe policy from config.yaml (safe defaults when absent)."""
+    settings = config if isinstance(config, dict) else {}
+    filters = settings.get("filters")
+    filters = filters if isinstance(filters, dict) else {}
+    engine = settings.get("institutional_engine")
+    engine = engine if isinstance(engine, dict) else {}
+
+    def _number(source: dict[str, object], key: str, default: float) -> float:
+        try:
+            return float(source.get(key, default))
+        except (TypeError, ValueError):
+            return default
+
+    try:
+        history = int(engine.get("required_history_sessions", 220))
+    except (TypeError, ValueError):
+        history = 220
+    return UniversePolicy(
+        minimum_price_usd=_number(filters, "min_price", 10.0),
+        minimum_stock_market_cap_usd=_number(filters, "min_market_cap_usd", 2_500_000_000.0),
+        minimum_history_sessions=history,
+    )
 
 
 class UniverseBuilder:
