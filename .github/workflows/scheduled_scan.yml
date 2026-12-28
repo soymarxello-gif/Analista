@@ -5,6 +5,12 @@ on:
     - cron: "0 12 * * 1-5"
     - cron: "0 13 * * 1-5"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Forzar fuera de la ventana 08:00 ET o en día no bursátil (solo pruebas manuales)"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: analista-nyse-premarket-scan
@@ -17,7 +23,7 @@ jobs:
       contents: read
     env:
       SCHEDULED_SLOT: ${{ github.event.schedule }}
-      FORCE_ARG: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      FORCE_ARG: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true && '--force' || '' }}
       APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
       APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
       APCA_DATA_FEED: sip
