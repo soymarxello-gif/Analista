@@ -43,7 +43,7 @@ universe:
 
 filters:
   min_price: 10
-  min_market_cap_usd: 1500000000
+  min_market_cap_usd: 2500000000
 
 data_sources:
   primary: "institutional_point_in_time_store"
