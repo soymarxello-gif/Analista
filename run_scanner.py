@@ -92,7 +92,7 @@ def main() -> int:
             fallback = ingestor.ingest_live(as_of=as_of, symbols=symbols).__dict__
             ingestion = {**fallback, "mde": ingestion} if ingestion is not None else fallback
         if source_used == "mde" and args.refresh_candidates:
-            candidates = discovery_candidates(store, as_of)
+            candidates = discovery_candidates(store, as_of, configuration=config)
             if candidates:
                 refresh = ingestor.refresh_bars(candidates, as_of=as_of)
                 ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
