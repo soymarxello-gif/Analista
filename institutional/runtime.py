@@ -17,7 +17,7 @@ from .sector_rotation import SectorRotationEngine, SectorStrength
 from .setups import assess_setup
 from .source_adapters import validate_market_feed
 from .store import InstitutionalStore
-from .universe import UniverseBuilder, UniverseSnapshot
+from .universe import UniverseBuilder, UniverseSnapshot, policy_from_config
 from .walkforward import ResearchObservation, RollingWalkForward
 
 
@@ -69,9 +69,14 @@ def serialize_signal(signal: SignalEvent) -> dict[str, object]:
     }
 
 
-def discovery_candidates(store: InstitutionalStore, as_of: datetime) -> list[str]:
+def discovery_candidates(
+    store: InstitutionalStore,
+    as_of: datetime,
+    *,
+    configuration: dict[str, object] | None = None,
+) -> list[str]:
     """Tickers that pass discovery on the primary (MDE) store, before the Alpaca SIP refresh."""
-    snapshot = UniverseBuilder(store).build(as_of)
+    snapshot = UniverseBuilder(store, policy_from_config(configuration)).build(as_of)
     discovery = DiscoveryEngine()
     candidates: list[str] = []
     for member in snapshot.members:
@@ -99,7 +104,7 @@ class InstitutionalRuntime:
     ) -> None:
         self.store = store
         self.configuration = configuration or {}
-        self.universe_builder = universe_builder or UniverseBuilder(store)
+        self.universe_builder = universe_builder or UniverseBuilder(store, policy_from_config(configuration))
         self.discovery = DiscoveryEngine()
         self.decision = DecisionEngine()
 
