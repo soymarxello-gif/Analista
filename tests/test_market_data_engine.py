@@ -177,3 +177,32 @@ def test_load_publication_excludes_reference_etfs_from_operable_securities(tmp_p
     assert store.bars_as_of("XLK", as_of)[-1].close == 101.0
     assert counts["bars"] == 4
     store.close()
+
+
+def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp_path):
+    db = tmp_path / "mde.db"
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE reference_instruments "
+        "(symbol TEXT, reference_type TEXT, canonical_sector TEXT)"
+    )
+    conn.executemany(
+        "INSERT INTO reference_instruments VALUES (?,?,?)",
+        [
+            ("XLF", "SECTOR_ETF", "Finance"),
+            ("KRE", "INDUSTRY_ETF", "Finance"),
+            ("OIH", "INDUSTRY_ETF", "Industrial Services"),
+            ("SOXX", "INDUSTRY_ETF", "Electronic Technology"),
+            ("TAN", "INDUSTRY_ETF", "Electronic Technology"),
+            ("SPY", "FUTURES_REFERENCE", None),
+            ("QQQ", "INDEX_ETF", None),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    assert sector_benchmarks(db) == {
+        "Finance": "XLF",
+        "Industrial Services": "OIH",
+        "Electronic Technology": "SOXX",
+    }
