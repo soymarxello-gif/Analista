@@ -159,19 +159,26 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
 
 
 def sector_benchmarks(db_path: str | Path) -> dict[str, str]:
-    """Map MDE canonical sectors to their SECTOR_ETF reference symbols."""
+    """Map MDE canonical sectors to a reference ETF symbol.
+
+    SECTOR_ETF wins; INDUSTRY_ETF is the fallback for canonical sectors
+    without a sector ETF (Industrial Services, Transportation, Electronic
+    Technology, Non-Energy Minerals, Consumer Durables, Retail Trade).
+    """
     try:
         with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
                 "SELECT symbol, canonical_sector FROM reference_instruments "
-                "WHERE reference_type = 'SECTOR_ETF' AND canonical_sector IS NOT NULL"
+                "WHERE reference_type IN ('SECTOR_ETF', 'INDUSTRY_ETF') "
+                "AND canonical_sector IS NOT NULL "
+                "ORDER BY CASE reference_type WHEN 'SECTOR_ETF' THEN 0 ELSE 1 END, symbol"
             )
             mapping: dict[str, str] = {}
             for row in rows:
                 sector = str(row["canonical_sector"] or "").strip()
                 symbol = str(row["symbol"] or "").strip().upper()
-                if sector and symbol:
+                if sector and symbol and sector not in mapping:
                     mapping[sector] = symbol
             return mapping
     except sqlite3.Error:
