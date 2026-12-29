@@ -60,6 +60,20 @@ def _atr(frame: pd.DataFrame, period: int) -> pd.Series:
     return true_range.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
 
 
+def wilder_atr(bars: list[PriceBar], period: int) -> float:
+    """Wilder's ATR (EWM alpha=1/period) over a bar list, latest value."""
+    if len(bars) < period + 1:
+        raise ValueError(f"at least {period + 1} bars required")
+    frame = pd.DataFrame(
+        {
+            "high": [float(bar.high) for bar in bars],
+            "low": [float(bar.low) for bar in bars],
+            "close": [float(bar.close) for bar in bars],
+        }
+    )
+    return float(_atr(frame, period).iloc[-1])
+
+
 def _obv(close: pd.Series, volume: pd.Series) -> pd.Series:
     direction = np.sign(close.diff()).fillna(0)
     return (direction * volume).cumsum()
