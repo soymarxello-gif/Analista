@@ -28,11 +28,10 @@ def test_dispatch_without_slot_uses_the_nyse_premarket_window():
     assert holiday.reason == "nyse_closed"
 
 
-def test_workflow_dispatch_force_is_opt_in_and_crons_remain_as_fallback():
+def test_workflow_dispatch_forces_on_demand_while_crons_remain_gated():
     text = (ROOT / ".github/workflows/scheduled_scan.yml").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in text
-    assert "type: boolean" in text
-    assert "default: false" in text
-    assert "inputs.force == true" in text
+    assert "inputs:" not in text
+    assert "FORCE_ARG: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}" in text
     assert 'cron: "0 12 * * 1-5"' in text
     assert 'cron: "0 13 * * 1-5"' in text
