@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from engine.market_clock import NEW_YORK_TZ, is_daily_bar_final
+
 from .models import AssetType, PriceBar, SecurityRecord
 from .source_adapters import parse_nasdaq_symbol_directory
 from .store import InstitutionalStore
@@ -559,6 +561,9 @@ class InstitutionalIngestor:
                     if volume_ < 0:
                         continue
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
+                    if not is_daily_bar_final(session.astimezone(NEW_YORK_TZ).date(), as_of):
+                        # Sesión en curso: barra diaria parcial, no se ingiere.
+                        continue
                     output.append(
                         PriceBar(
                             symbol=symbol,
