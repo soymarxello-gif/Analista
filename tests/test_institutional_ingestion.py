@@ -67,9 +67,9 @@ def test_live_ingestion_populates_store_and_excludes_non_common(monkeypatch):
 
     assert result.status == "COMPLETE"
     assert result.securities_stored == 2
-    assert result.bars_stored == 480
+    assert result.bars_stored == 478
     assert store.table_counts()["securities"] == 2
-    assert len(store.bars_as_of("AAA", NOW)) == 240
+    assert len(store.bars_as_of("AAA", NOW)) == 239
     assert store.securities_as_of(NOW)[0].market_cap_usd == 5_000_000_000
 
 
@@ -136,3 +136,46 @@ def test_load_market_caps_normalizes_dotted_symbols(tmp_path):
     )
 
     assert InstitutionalIngestor._load_market_caps(str(path)) == {"BRK-B": 1_000_000_000}
+
+
+class _BarsOnlyClient:
+    def request(self, url, **_kwargs):
+        if "/v2/assets" in url:
+            return [{"symbol": "AAA", "name": "AAA Corp", "exchange": "NASDAQ", "tradable": True}]
+        if "/v2/stocks/bars" in url:
+            return {
+                "bars": {
+                    "AAA": [
+                        {"t": "2026-07-20T04:00:00Z", "o": 1.0, "h": 1.2, "l": 0.9, "c": 1.1, "v": 1000},
+                        {"t": "2026-07-21T04:00:00Z", "o": 1.1, "h": 1.3, "l": 1.0, "c": 1.2, "v": 300},
+                    ]
+                },
+                "next_page_token": None,
+            }
+        raise AssertionError(url)
+
+
+def test_refresh_bars_skips_in_progress_session(monkeypatch):
+    monkeypatch.setenv("APCA_API_KEY_ID", "key")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", "secret")
+    monkeypatch.setenv("APCA_DATA_FEED", "sip")
+    as_of = datetime(2026, 7, 21, 18, 0, tzinfo=timezone.utc)  # 14:00 ET: sesión abierta
+    store = InstitutionalStore()
+
+    result = InstitutionalIngestor(store, _BarsOnlyClient()).refresh_bars(["AAA"], as_of=as_of)
+
+    assert result.bars_stored == 1
+    sessions = [bar.session.astimezone(timezone.utc).date().isoformat() for bar in store.bars_as_of("AAA", as_of)]
+    assert sessions == ["2026-07-20"]
+
+
+def test_refresh_bars_keeps_session_after_close_grace(monkeypatch):
+    monkeypatch.setenv("APCA_API_KEY_ID", "key")
+    monkeypatch.setenv("APCA_API_SECRET_KEY", "secret")
+    monkeypatch.setenv("APCA_DATA_FEED", "sip")
+    as_of = datetime(2026, 7, 21, 20, 30, tzinfo=timezone.utc)  # 16:30 ET: cierre + 30 min
+    store = InstitutionalStore()
+
+    result = InstitutionalIngestor(store, _BarsOnlyClient()).refresh_bars(["AAA"], as_of=as_of)
+
+    assert result.bars_stored == 2
