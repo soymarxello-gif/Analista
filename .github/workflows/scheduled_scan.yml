@@ -21,6 +21,9 @@ jobs:
       APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
       APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
       APCA_DATA_FEED: sip
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+      APCA_OPTIONS_FEED: ${{ vars.APCA_OPTIONS_FEED || 'indicative' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
