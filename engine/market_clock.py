@@ -53,3 +53,24 @@ def evaluate_scheduled_slot(
 def session_open(day: date) -> datetime:
     session = pd.Timestamp(day)
     return XNYS.session_open(session).to_pydatetime().astimezone(NEW_YORK_TZ)
+
+
+DAILY_BAR_FINALIZE_GRACE_MINUTES = 20
+
+
+def session_close(day: date) -> datetime:
+    session = pd.Timestamp(day)
+    return XNYS.session_close(session).to_pydatetime().astimezone(NEW_YORK_TZ)
+
+
+def is_daily_bar_final(day: date, now: datetime) -> bool:
+    """True when ``day``'s daily bar is final (session close + 20 min grace).
+
+    Mirrors MDE's CLOSED_DAILY_ONLY policy: a session that has not closed yet
+    yields a partial intraday bar that must not feed the indicators.
+    Non-session days carry no intraday bar and are not filtered here.
+    """
+    if not is_nyse_session(day):
+        return True
+    close = session_close(day).astimezone(UTC)
+    return now.astimezone(UTC) >= close + timedelta(minutes=DAILY_BAR_FINALIZE_GRACE_MINUTES)
