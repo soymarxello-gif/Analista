@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .features import ema
+from .indicators import wilder_atr
 from .models import PriceBar
 
 BREAKOUT_TOLERANCE = 0.995
@@ -30,14 +31,8 @@ class SetupAssessment:
 
 
 def average_true_range(bars: list[PriceBar], period: int) -> float:
-    if len(bars) < period + 1:
-        raise ValueError(f"at least {period + 1} bars required")
-    window = bars[-(period + 1):]
-    ranges = [
-        max(bar.high - bar.low, abs(bar.high - previous.close), abs(bar.low - previous.close))
-        for previous, bar in zip(window, window[1:])
-    ]
-    return sum(ranges) / period
+    """Wilder ATR — single source of truth lives in indicators.py."""
+    return wilder_atr(bars, period)
 
 
 def assess_setup(
