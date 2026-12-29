@@ -1,7 +1,10 @@
+import pytest
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from institutional.indicators import compute_indicators
 from institutional.models import PriceBar
 from institutional.setups import assess_setup
 
@@ -62,3 +65,10 @@ def test_extended_from_ema20_is_flagged():
     assert assessment.extension_atr14 > 2.5
     assert assessment.extended is True
     assert "extended_from_ema20" in assessment.reasons
+
+
+def test_setup_atr_matches_indicator_atr():
+    bars = _bars([100.0 + index * 0.5 for index in range(30)])
+    assessment = assess_setup(bars, relative_volume20=1.0, ema20=100.0, ema50=99.0)
+    frame = compute_indicators(bars)
+    assert assessment.atr14 == pytest.approx(float(frame.iloc[-1]["atr_14"]))
