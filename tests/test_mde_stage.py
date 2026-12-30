@@ -26,3 +26,12 @@ def test_expected_close_returns_today_after_session_close():
 def test_expected_close_returns_previous_session_before_close():
     # 2026-12-24 a las 10:00 ET (antes del cierre) -> sesión previa 2026-12-23
     assert expected_close(datetime(2026, 12, 24, 10, 0, tzinfo=NY)) == "2026-12-23"
+
+
+def test_expected_close_waits_for_finalize_grace_after_close():
+    # 2026-12-30 es sesión (cierre 16:00 ET); a las 16:10 la barra aún no es final
+    assert expected_close(datetime(2026, 12, 30, 16, 10, tzinfo=NY)) == "2026-12-29"
+
+
+def test_expected_close_returns_today_after_finalize_grace():
+    assert expected_close(datetime(2026, 12, 30, 16, 20, tzinfo=NY)) == "2026-12-30"
