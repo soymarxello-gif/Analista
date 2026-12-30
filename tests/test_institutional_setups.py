@@ -1,8 +1,8 @@
-import pytest
-
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from institutional.indicators import compute_indicators
 from institutional.models import PriceBar
