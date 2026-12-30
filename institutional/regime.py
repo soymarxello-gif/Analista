@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from .features import ema
-from .models import PriceBar
 from .store import InstitutionalStore
 
 
