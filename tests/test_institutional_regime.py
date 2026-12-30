@@ -56,3 +56,39 @@ def test_regime_risk_off_when_indices_below_ema_and_vix_high():
     assert regime.status == "RISK_OFF"
     assert regime.score == 0.0
     assert "market_regime_risk_off" in regime.reasons
+
+
+def _fred_store(index_slope: float, vix: float) -> InstitutionalStore:
+    store = InstitutionalStore()
+    for symbol in ("SPY", "QQQ", "IWM"):
+        store.put_price_bars(_bars(symbol, index_slope))
+    store.put_context_observation(
+        "FRED_ALFRED",
+        "VIXCLS",
+        NOW - timedelta(days=1),
+        NOW - timedelta(hours=1),
+        "COMPLETE",
+        {"value": vix, "vintage_boundary": "2026-07-21"},
+    )
+    return store
+
+
+def test_regime_falls_back_to_fred_vix_when_vix_bars_are_missing():
+    regime = MarketRegimeEngine().evaluate(_fred_store(0.2, 12.0), NOW)
+    assert "vix_unavailable" not in regime.reasons
+    assert regime.components["vix_below_high"] is True
+    assert regime.components["vix_below_low"] is True
+    assert regime.diagnostics["vix"] == 12.0
+    assert regime.diagnostics["vix_source"] == "FRED_ALFRED:VIXCLS"
+
+
+def test_regime_ignores_fred_vix_not_yet_available():
+    store = InstitutionalStore()
+    for symbol in ("SPY", "QQQ", "IWM"):
+        store.put_price_bars(_bars(symbol, 0.2))
+    store.put_context_observation(
+        "FRED_ALFRED", "VIXCLS", NOW, NOW + timedelta(hours=1), "COMPLETE", {"value": 12.0}
+    )
+    regime = MarketRegimeEngine().evaluate(store, NOW)
+    assert "vix_unavailable" in regime.reasons
+    assert "vix_below_high" not in regime.components
