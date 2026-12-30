@@ -13,7 +13,7 @@ class MarketRegime:
     status: str
     score: float
     components: dict[str, bool] = field(default_factory=dict)
-    diagnostics: dict[str, float | None] = field(default_factory=dict)
+    diagnostics: dict[str, float | str | None] = field(default_factory=dict)
     reasons: tuple[str, ...] = ()
 
     @property
@@ -44,6 +44,8 @@ class MarketRegimeEngine:
     NEUTRAL_MIN = 40.0
     VIX_HIGH = 25.0
     VIX_LOW = 16.0
+    CONTEXT_VIX_SOURCE = "FRED_ALFRED"
+    CONTEXT_VIX_SERIES = "VIXCLS"
 
     def evaluate(self, store: InstitutionalStore, as_of: datetime) -> MarketRegime:
         components: dict[str, bool] = {}
@@ -74,14 +76,21 @@ class MarketRegimeEngine:
                 "UNAVAILABLE", 0.0, components, diagnostics, ("spy_benchmark_unavailable",)
             )
 
-        vix_bars: list[PriceBar] = []
+        vix: float | None = None
+        vix_source: str | None = None
         for symbol in self.VIX_SYMBOLS:
             vix_bars = store.bars_as_of(symbol, as_of)
             if vix_bars:
+                vix = float(vix_bars[-1].close)
+                vix_source = f"bars:{symbol}"
                 break
-        if vix_bars:
-            vix = vix_bars[-1].close
+        if vix is None:
+            vix = self._fred_vix(store, as_of)
+            if vix is not None:
+                vix_source = f"{self.CONTEXT_VIX_SOURCE}:{self.CONTEXT_VIX_SERIES}"
+        if vix is not None:
             diagnostics["vix"] = round(vix, 2)
+            diagnostics["vix_source"] = vix_source
             components["vix_below_high"] = vix < self.VIX_HIGH
             weights["vix_below_high"] = 1.0
             components["vix_below_low"] = vix < self.VIX_LOW
@@ -100,3 +109,20 @@ class MarketRegimeEngine:
             status = "RISK_OFF"
             reasons.append("market_regime_risk_off")
         return MarketRegime(status, score, components, diagnostics, tuple(reasons))
+
+
+    def _fred_vix(self, store: InstitutionalStore, as_of: datetime) -> float | None:
+        """Point-in-time VIX fallback from the FRED VIXCLS context observation."""
+        observations = [
+            item
+            for item in store.context_as_of(as_of, source=self.CONTEXT_VIX_SOURCE)
+            if item.get("series") == self.CONTEXT_VIX_SERIES
+        ]
+        if not observations:
+            return None
+        latest = max(observations, key=lambda item: str(item.get("event_time", "")))
+        payload = latest.get("payload") or {}
+        try:
+            return float(payload.get("value"))
+        except (TypeError, ValueError):
+            return None
