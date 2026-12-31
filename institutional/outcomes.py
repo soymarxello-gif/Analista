@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, time, timedelta
 from math import floor
+
+import pandas as pd
+
+from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
 
 from .models import Outcome, PriceBar, SignalEvent
 from .store import InstitutionalStore
-
 
 
 @dataclass(frozen=True)
@@ -31,10 +34,10 @@ class OutcomeEvaluator:
         self.costs = costs
 
     def evaluate(self, signal: SignalEvent, evaluated_at: datetime | None = None) -> Outcome:
-        evaluated_at = evaluated_at or datetime.now(timezone.utc)
+        evaluated_at = evaluated_at or datetime.now(UTC)
         bars = self.store.bars_after(
             signal.symbol,
-            signal.decision_time,
+            self._evaluation_boundary(signal.decision_time),
             limit=signal.expiration_sessions + signal.maximum_holding_sessions + 1,
         )
         entry_index, entry_fill = self._entry(signal, bars)
@@ -145,3 +148,16 @@ class OutcomeEvaluator:
     @staticmethod
     def _round(value: float | None) -> float | None:
         return round(value, 4) if value is not None else None
+
+    @staticmethod
+    def _evaluation_boundary(decision_time: datetime) -> datetime:
+        """Include the same-day session when the decision is taken before that session's close.
+
+        Session timestamps are stored at 00:00 America/New_York; a premarket decision
+        (e.g. 08:00 ET) is later than that label, so ``session > decision_time`` would
+        skip the very session the signal is for.
+        """
+        local_date = decision_time.astimezone(NEW_YORK_TZ).date()
+        if XNYS.is_session(pd.Timestamp(local_date)) and decision_time < session_close(local_date):
+            return datetime.combine(local_date, time.min, tzinfo=NEW_YORK_TZ) - timedelta(microseconds=1)
+        return decision_time

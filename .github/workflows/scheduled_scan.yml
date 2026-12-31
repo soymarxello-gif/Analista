@@ -32,6 +32,13 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-cloud.txt
       - name: Require institutional market-data credentials
         run: test -n "$APCA_API_KEY_ID" && test -n "$APCA_API_SECRET_KEY"
+      - name: Restore institutional store cache
+        uses: actions/cache@v4
+        with:
+          path: cache/institutional.db
+          key: institutional-db-${{ github.run_id }}
+          restore-keys: |
+            institutional-db-
       - name: Stage Market Data Engine publication (optional)
         id: mde
         continue-on-error: true
@@ -53,6 +60,8 @@ jobs:
           mde_args=()
           if [ -n "$MDE_DB" ] && [ -n "$MDE_LATEST" ]; then
             mde_args=(--source auto --mde-db "$MDE_DB" --mde-latest-bar-date "$MDE_LATEST" --refresh-candidates)
+          else
+            echo "::warning::Market Data Engine publication was not staged; scanning without MDE source"
           fi
             python tools/scheduled_scan.py --scheduled-slot "$SCHEDULED_SLOT" --ingest-live $FORCE_ARG --json-out reports/latest_scan.json "${mde_args[@]}"
       - name: Render HTML report (optional)
