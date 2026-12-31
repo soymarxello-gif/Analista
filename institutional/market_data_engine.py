@@ -126,7 +126,9 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
         batch: list[PriceBar] = []
         for row in conn.execute(
             "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
-            "FROM daily_bars WHERE date <= ? ORDER BY ticker, date",
+            "FROM daily_bars WHERE date <= ? "
+            "ORDER BY ticker, date, "
+            "CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END",
             (latest_bar_date,),
         ):
             open_, high_, low_, close_, adjusted, raw_close, adjustment_factor = _ohlc(row)
