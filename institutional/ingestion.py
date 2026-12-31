@@ -619,7 +619,6 @@ class InstitutionalIngestor:
                         continue
                     high_ = max(high_, open_, close_, low_)
                     low_ = min(low_, open_, close_, high_)
-                        continue
                     if volume_ < 0:
                         continue
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
