@@ -42,7 +42,15 @@ def assess_report(payload: dict[str, Any]) -> dict[str, object]:
         warnings.append("signals_data_blocked")
     if not signals:
         warnings.append("no_signals")
-
+    source = str(ingestion.get("source") or "") if isinstance(ingestion, dict) else ""
+    if source != "MARKET_DATA_ENGINE":
+        warnings.append("market_data_engine_not_used")
+    refresh = ingestion.get("candidate_refresh") if isinstance(ingestion, dict) else None
+    if isinstance(refresh, dict) and (refresh.get("status") != "COMPLETE" or refresh.get("errors")):
+        warnings.append("candidate_refresh_failed")
+    if isinstance(regime, dict) and "vix_unavailable" in (regime.get("reasons") or []):
+        warnings.append("vix_unavailable")
+    
     return {
         "status": WARN if warnings else PASS,
         "failure_stage": None,
