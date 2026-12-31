@@ -655,7 +655,7 @@ class InstitutionalIngestor:
             if value is not None
         }
 
-    def _nasdaq_market_caps(self) -> dict[str, float]:
+        def _nasdaq_market_caps(self) -> dict[str, float]:
         params = urlencode({"tableonly": "true", "limit": 10000, "offset": 0, "download": "true"})
         payload = self.client.request(f"{self.NASDAQ_SCREENER}?{params}")
         try:
@@ -665,6 +665,7 @@ class InstitutionalIngestor:
             raise IngestionError("Nasdaq screener response has invalid shape") from exc
         if rows is None:
             raise IngestionError("Nasdaq screener response has invalid shape")
+        result: dict[str, float] = {}
         for row in rows or []:
             symbol = str(row.get("symbol", "")).upper().replace(".", "-")
             raw = str(row.get("marketCap") or "").replace("$", "").replace(",", "").strip()
