@@ -89,7 +89,7 @@ def expected_latest_session(as_of: datetime) -> date:
     return XNYS.date_to_session(stamp, direction="previous").date()
     
     
-    class UniverseBuilder:
+class UniverseBuilder:
     """Builds the full eligible universe; it never applies an arbitrary top-N cap."""
 
     VERSION = "full-universe-point-in-time-1"
@@ -109,7 +109,7 @@ def expected_latest_session(as_of: datetime) -> date:
             if len(bars) < self.policy.minimum_history_sessions:
                 reasons.append("insufficient_history")
             latest_price = bars[-1].close if bars else 0.0
-             if bars and (
+            if bars and (
                 bars[-1].session.astimezone(NEW_YORK_TZ).date() < expected_session
                 or (as_of.date() - bars[-1].session.date()).days > self.policy.maximum_latest_bar_age_days
             ):
