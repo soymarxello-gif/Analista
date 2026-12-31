@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from institutional.models import AssetType, PriceBar, SecurityRecord
 from institutional.runtime import InstitutionalRuntime
 from institutional.store import InstitutionalStore
 from institutional.universe import UniverseBuilder, UniversePolicy, policy_from_config
+from institutional.universe import expected_latest_session  # (o sumarlo al import existente)
 
 NOW = datetime(2026, 7, 21, 20, tzinfo=timezone.utc)
 
@@ -157,3 +158,22 @@ def test_runtime_uses_universe_policy_from_configuration():
     ).run(NOW)
 
     assert result.universe_count == 0
+
+
+def test_expected_latest_session_before_close_points_to_previous_session():
+    # 2026-12-31 08:00 ET (premarket) -> 2026-12-30
+    assert expected_latest_session(datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc)) == date(2026, 12, 30)
+
+
+def test_expected_latest_session_after_close_grace_points_to_today():
+    # 2026-12-31 16:20 ET -> 2026-12-31
+    assert expected_latest_session(datetime(2026, 12, 31, 21, 20, tzinfo=timezone.utc)) == date(2026, 12, 31)
+
+
+def test_universe_excludes_security_missing_expected_session():
+    store = InstitutionalStore()
+    store.put_security_records([security("LAG")])
+    store.put_price_bars([bar for bar in bars("LAG") if bar.session.date() < date(2026, 7, 20)])
+    snapshot = UniverseBuilder(store).build(NOW)
+    assert not snapshot.members
+    assert snapshot.funnel["stale_price_history"] == 1
