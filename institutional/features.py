@@ -79,8 +79,6 @@ class DiscoveryEngine:
         if trend == "DOWN":
             reasons.append("weekly_downtrend_context")
 
-        market_closes = [bar.close for bar in market_bars or []]
-        sector_closes = [bar.close for bar in sector_bars or []]
         market_rs = relative_return_aligned(bars, market_bars or [], 20)
         sector_rs = relative_return_aligned(bars, sector_bars or [], 20)
         market_rs63 = relative_return_aligned(bars, market_bars or [], 63)
