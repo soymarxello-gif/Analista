@@ -124,6 +124,27 @@ def relative_return(asset: list[float], benchmark: list[float], sessions: int) -
     return (asset_return - benchmark_return) * 100.0
 
 
+def relative_return_aligned(
+    asset: list[PriceBar],
+    benchmark: list[PriceBar],
+    sessions: int,
+) -> float | None:
+    """Return difference (%) versus a benchmark over ``sessions``, aligned by session date.
+
+    Positional indexing silently shifts the benchmark when one series is missing a bar.
+    """
+    if len(asset) <= sessions or len(benchmark) <= sessions:
+        return None
+    benchmark_by_date = {bar.session.date(): bar.close for bar in benchmark}
+    end, start = asset[-1], asset[-sessions - 1]
+    end_date, start_date = end.session.date(), start.session.date()
+    if end_date not in benchmark_by_date or start_date not in benchmark_by_date:
+        return None
+    asset_return = end.close / start.close - 1.0
+    benchmark_return = benchmark_by_date[end_date] / benchmark_by_date[start_date] - 1.0
+    return (asset_return - benchmark_return) * 100.0
+
+
 def compute_indicators(bars: list[PriceBar]) -> pd.DataFrame:
     """Return one row per session with the complete indicator set."""
     if not bars:
