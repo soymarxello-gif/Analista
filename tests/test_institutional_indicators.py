@@ -104,3 +104,18 @@ def test_latest_indicators_includes_weekly_macd():
 def test_weekly_macd_is_blank_without_enough_weeks():
     snapshot = latest_indicators(_bars(count=60))
     assert snapshot["weekly_macd_line"] is None
+
+
+def test_relative_return_aligned_uses_session_dates_when_a_bar_is_missing():
+    from institutional.indicators import relative_return_aligned
+
+    asset = _bars(count=30)
+    benchmark = _bars(count=30)
+    benchmark = benchmark[:-10] + benchmark[-9:]  # hueco intermedio en el benchmark
+    assert relative_return_aligned(asset, benchmark, 20) == pytest.approx(0.0)
+
+
+def test_relative_return_aligned_returns_none_when_benchmark_lacks_end_date():
+    from institutional.indicators import relative_return_aligned
+
+    assert relative_return_aligned(_bars(count=30), _bars(count=30)[:-1], 20) is None
