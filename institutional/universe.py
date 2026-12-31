@@ -78,7 +78,18 @@ def policy_from_config(config: dict[str, object] | None = None) -> UniversePolic
     )
 
 
-class UniverseBuilder:
+def expected_latest_session(as_of: datetime) -> date:
+    """Latest XNYS session whose daily bar is final at ``as_of`` (close + 20 min grace)."""
+    local_date = as_of.astimezone(NEW_YORK_TZ).date()
+    stamp = pd.Timestamp(local_date)
+    if XNYS.is_session(stamp):
+        if is_daily_bar_final(local_date, as_of):
+            return local_date
+        return XNYS.previous_session(stamp).date()
+    return XNYS.date_to_session(stamp, direction="previous").date()
+    
+    
+    class UniverseBuilder:
     """Builds the full eligible universe; it never applies an arbitrary top-N cap."""
 
     VERSION = "full-universe-point-in-time-1"
@@ -90,6 +101,7 @@ class UniverseBuilder:
     def build(self, as_of: datetime) -> UniverseSnapshot:
         members: list[UniverseMember] = []
         exclusions: list[UniverseExclusion] = []
+        expected_session = expected_latest_session(as_of)
         for security in self.store.securities_as_of(as_of):
             reasons = self._security_reasons(security)
             warnings = self._security_warnings(security)
@@ -97,7 +109,10 @@ class UniverseBuilder:
             if len(bars) < self.policy.minimum_history_sessions:
                 reasons.append("insufficient_history")
             latest_price = bars[-1].close if bars else 0.0
-            if bars and (as_of.date() - bars[-1].session.date()).days > self.policy.maximum_latest_bar_age_days:
+             if bars and (
+                bars[-1].session.astimezone(NEW_YORK_TZ).date() < expected_session
+                or (as_of.date() - bars[-1].session.date()).days > self.policy.maximum_latest_bar_age_days
+            ):
                 reasons.append("stale_price_history")
             if latest_price < self.policy.minimum_price_usd:
                 reasons.append("price_below_minimum")
