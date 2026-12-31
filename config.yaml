@@ -35,7 +35,6 @@ universe:
   exclude_name_contains:
     - "ETN"
     - "Fund"
-    - "Trust"
     - "Preferred"
     - "Warrant"
     - "Unit"
