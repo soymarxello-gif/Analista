@@ -19,7 +19,12 @@ def _symbol(ticker: str) -> str:
 
 
 def _asset_type(value: str | None) -> AssetType:
-    return AssetType.ETF if (value or "").strip().lower() == "etf" else AssetType.COMMON_STOCK
+    normalized = (value or "").strip().lower()
+    if normalized == "etf":
+        return AssetType.ETF
+    if normalized in {"stock", "common_stock", "common stock", "equity"}:
+        return AssetType.COMMON_STOCK
+    return AssetType.UNKNOWN
 
 
 def _session(value: str) -> datetime:

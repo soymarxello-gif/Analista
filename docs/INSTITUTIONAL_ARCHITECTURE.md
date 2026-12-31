@@ -6,7 +6,7 @@
 2. Una simulación solo puede leer revisiones con `available_at <= decision_time`.
 3. El universo se reconstruye para la fecha; no se usa la lista actual para el pasado.
 4. No hay `top market cap`, `top ADV` ni cupo sectorial antes de evaluar el setup.
-5. ETF no exige market cap corporativa; en acciones, un market cap conocido bajo USD 1.500 millones excluye, pero el dato ausente solo genera advertencia.
+5. ETF no exige market cap corporativa; en acciones, un market cap conocido bajo USD 2.500 millones excluye, pero el dato ausente solo genera advertencia.
 6. IEX no confirma ADV, RVOL ni trigger. OPRA es obligatorio para ejecución de opciones.
 7. Una señal no desaparece si el ticker deja el universo.
 8. Mercado cerrado conserva el setup como `READY_FOR_NEXT_SESSION`.

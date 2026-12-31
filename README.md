@@ -32,7 +32,7 @@ Filtros duros:
 
 ```yaml
 min_price: 10
-min_market_cap_usd: 1500000000
+min_market_cap_usd: 2500000000
 ```
 
 El mínimo de capitalización se aplica a acciones, no a ETF. Una capitalización confirmada bajo el mínimo fuerza `VETO`; si el dato no está disponible, el símbolo continúa con la advertencia `stock_market_cap_unavailable`.
