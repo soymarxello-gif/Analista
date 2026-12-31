@@ -655,7 +655,7 @@ class InstitutionalIngestor:
             if value is not None
         }
 
-        def _nasdaq_market_caps(self) -> dict[str, float]:
+    def _nasdaq_market_caps(self) -> dict[str, float]:
         params = urlencode({"tableonly": "true", "limit": 10000, "offset": 0, "download": "true"})
         payload = self.client.request(f"{self.NASDAQ_SCREENER}?{params}")
         try:
