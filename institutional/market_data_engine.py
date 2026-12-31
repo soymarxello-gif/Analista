@@ -130,11 +130,14 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             (latest_bar_date,),
         ):
             open_, high_, low_, close_, adjusted, raw_close, adjustment_factor = _ohlc(row)
-            if (
-                min(open_, high_, low_, close_) <= 0
-                or high_ < max(open_, close_, low_)
-                or low_ > min(open_, close_, high_)
-            ):
+            if min(open_, high_, low_, close_) <= 0:
+                continue
+            tolerance = 1e-9 * max(1.0, abs(close_))
+            if high_ < max(open_, close_, low_) - tolerance or low_ > min(open_, close_, high_) + tolerance:
+                continue
+            # Ruido de coma flotante al escalar por adjustment_factor: normaliza en vez de descartar.
+            high_ = max(high_, open_, close_, low_)
+            low_ = min(low_, open_, close_, high_)
                 continue
             volume = int(round(float(row["volume"] or 0)))
             if volume < 0:
