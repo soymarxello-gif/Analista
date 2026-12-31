@@ -125,6 +125,8 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
             if candidates:
                 refresh = ingestor.refresh_bars(candidates, as_of=effective_as_of)
                 ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
+        if request.refresh:
+            ingestor.ingest_macro_context(as_of=effective_as_of)
         runtime_result = InstitutionalRuntime(store, configuration=configuration).run(effective_as_of)
         context_ingestion = None
         if request.refresh:
