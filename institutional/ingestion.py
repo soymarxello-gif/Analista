@@ -603,7 +603,11 @@ class InstitutionalIngestor:
                     volume_ = int(item["v"])
                     if min(open_, high_, low_, close_) <= 0:
                         continue
-                    if high_ < max(open_, close_, low_) or low_ > min(open_, close_, high_):
+                    tolerance = 1e-9 * max(1.0, abs(close_))
+                    if high_ < max(open_, close_, low_) - tolerance or low_ > min(open_, close_, high_) + tolerance:
+                        continue
+                    high_ = max(high_, open_, close_, low_)
+                    low_ = min(low_, open_, close_, high_)
                         continue
                     if volume_ < 0:
                         continue
