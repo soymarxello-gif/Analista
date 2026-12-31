@@ -337,6 +337,12 @@ class InstitutionalIngestor:
         option_count = self._ingest_options(selected, as_of, errors)
         return ContextIngestionResult(fred_count, sec_count, option_count, tuple(errors))
 
+    def ingest_macro_context(self, *, as_of: datetime | None = None) -> int:
+        """Ingest FRED macro series (incl. VIXCLS) before the regime evaluation."""
+        as_of = (as_of or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        errors: list[str] = []
+        return self._ingest_fred(as_of, errors)    
+
     def _ingest_fred(self, as_of: datetime, errors: list[str]) -> int:
         api_key = os.getenv("FRED_API_KEY", "").strip()
         if not api_key:
