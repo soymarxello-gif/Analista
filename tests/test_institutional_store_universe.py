@@ -204,10 +204,9 @@ def test_exclude_name_contains_matches_whole_words_only():
     store.put_security_records(records)
     for record in records:
         store.put_price_bars(bars(record.symbol))
-    policy = policy_from_config({"universe": {"exclude_name_contains": ["Unit", "Right", "Trust"]}})
+    policy = policy_from_config({"universe": {"exclude_name_contains": ["Unit", "Right"]}})
     snapshot = UniverseBuilder(store, policy).build(NOW)
     assert {member.security.symbol for member in snapshot.members} == {"UPS", "BRT", "NTRS"}
-
 
 def test_exclude_name_contains_still_blocks_warrant_names():
     store = InstitutionalStore()
@@ -218,3 +217,12 @@ def test_exclude_name_contains_still_blocks_warrant_names():
     snapshot = UniverseBuilder(store, policy).build(NOW)
     assert not snapshot.members
     assert snapshot.funnel["excluded_name_contains"] == 1
+
+
+def test_default_config_does_not_exclude_trust_names():
+    from pathlib import Path
+
+    import yaml
+
+    config = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8"))
+    assert "Trust" not in config["universe"]["exclude_name_contains"]
