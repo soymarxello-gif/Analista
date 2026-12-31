@@ -509,19 +509,28 @@ class InstitutionalIngestor:
         headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
         stored = 0
         for symbol in symbols:
-            params = urlencode(
-                {
-                    "feed": feed,
-                    "limit": 1000,
-                    "expiration_date_gte": as_of.date().isoformat(),
-                    "expiration_date_lte": (as_of + timedelta(days=45)).date().isoformat(),
-                }
-            )
+            snapshots: dict[str, object] = {}
+            page_token: str | None = None
             try:
-                payload = self.client.request(f"{self.ALPACA_OPTION_CHAIN}/{symbol}?{params}", headers=headers)
-                snapshots = payload.get("snapshots", {})
-                if not isinstance(snapshots, dict):
-                    raise IngestionError("option snapshots response has invalid shape")
+                while True:
+                    params: dict[str, str] = {
+                        "feed": feed,
+                        "limit": "1000",
+                        "expiration_date_gte": as_of.date().isoformat(),
+                        "expiration_date_lte": (as_of + timedelta(days=45)).date().isoformat(),
+                    }
+                    if page_token:
+                        params["page_token"] = page_token
+                    payload = self.client.request(
+                        f"{self.ALPACA_OPTION_CHAIN}/{symbol}?{urlencode(params)}", headers=headers
+                    )
+                    page = payload.get("snapshots", {})
+                    if not isinstance(page, dict):
+                        raise IngestionError("option snapshots response has invalid shape")
+                    snapshots.update(page)
+                    page_token = payload.get("next_page_token")
+                    if not page_token or len(snapshots) >= 20000:
+                        break
                 quotes = [item.get("latestQuote", {}) for item in snapshots.values()]
                 valid_spreads = [
                     (float(item["ap"]) - float(item["bp"])) / ((float(item["ap"]) + float(item["bp"])) / 2)
@@ -538,7 +547,9 @@ class InstitutionalIngestor:
                         "feed": feed.upper(),
                         "execution_grade": feed == "opra",
                         "contracts": len(snapshots),
-                        "median_spread_pct": sorted(valid_spreads)[len(valid_spreads) // 2] * 100 if valid_spreads else None,
+                        "median_spread_pct": sorted(valid_spreads)[len(valid_spreads) // 2] * 100
+                        if valid_spreads
+                        else None,
                         "open_interest_available": False,
                         "dealer_gamma_claimed": False,
                     },
