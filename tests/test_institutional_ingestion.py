@@ -197,3 +197,29 @@ def test_ingest_fred_skips_missing_dot_observation(monkeypatch):
     assert ingestor.ingest_macro_context(as_of=as_of) == 7
     vix = [item for item in store.context_as_of(as_of, source="FRED_ALFRED") if item["series"] == "VIXCLS"]
     assert vix and vix[-1]["payload"]["value"] == 14.5
+
+
+def test_refresh_filter_rejects_symbol_when_adjusted_close_disagrees():
+    from institutional.ingestion import InstitutionalIngestor
+    from institutional.models import PriceBar
+    from institutional.store import InstitutionalStore
+
+    as_of = datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc)
+    session = datetime(2026, 12, 30, 5, 0, tzinfo=timezone.utc)  # 00:00 America/New_York
+    store = InstitutionalStore()
+    store.put_price_bars([
+        PriceBar("AAA", session, 100, 101, 99, 100, 1_000_000,
+                 datetime(2026, 12, 30, 22, 0, tzinfo=timezone.utc), "MARKET_DATA_ENGINE", "MDE", True),
+    ])
+    ingestor = InstitutionalIngestor(store)
+
+    ok = PriceBar("AAA", session, 100, 101, 99, 100.4, 1_000_000, as_of, "ALPACA", "SIP", True)
+    split = PriceBar("AAA", session, 50, 51, 49, 50.0, 1_000_000, as_of, "ALPACA", "SIP", True)
+
+    errors: list[str] = []
+    assert ingestor._filter_adjustment_mismatch([ok], as_of, errors) == [ok]
+    assert errors == []
+
+    errors = []
+    assert ingestor._filter_adjustment_mismatch([split], as_of, errors) == []
+    assert errors == ["ALPACA_BARS_REFRESH:AAA:adjustment_basis_mismatch"]

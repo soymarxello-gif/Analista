@@ -89,6 +89,36 @@ class InstitutionalIngestor:
     SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
     SEC_COMPANYFACTS = "https://data.sec.gov/api/xbrl/companyfacts"
     FRED_SERIES = ("DGS10", "DGS30", "VIXCLS", "DTWEXBGS", "DCOILWTICO", "M2SL", "RRPONTSYD")
+    ADJUSTMENT_MISMATCH_TOLERANCE = 0.01  # 1 %
+
+    def _filter_adjustment_mismatch(
+        self, bars: list[PriceBar], as_of: datetime, errors: list[str]
+    ) -> list[PriceBar]:
+        """Drop refreshed bars when the adjusted overlap disagrees with the stored history.
+
+        Alpaca (adjustment=all) re-scales the whole history at every split; splicing it
+        over the MDE adjusted series creates a false gap that distorts RSI/ATR/setups.
+        """
+        by_symbol: dict[str, list[PriceBar]] = {}
+        for bar in bars:
+            by_symbol.setdefault(bar.symbol, []).append(bar)
+        kept: list[PriceBar] = []
+        for symbol, rows in by_symbol.items():
+            stored = {
+                b.session.astimezone(NEW_YORK_TZ).date(): b.close
+                for b in self.store.bars_as_of(symbol, as_of)
+            }
+            mismatch = any(
+                abs(row.close / stored[row.session.astimezone(NEW_YORK_TZ).date()] - 1.0)
+                > self.ADJUSTMENT_MISMATCH_TOLERANCE
+                for row in rows
+                if stored.get(row.session.astimezone(NEW_YORK_TZ).date(), 0.0) > 0
+            )
+            if mismatch:
+                errors.append(f"ALPACA_BARS_REFRESH:{symbol}:adjustment_basis_mismatch")
+                continue
+            kept.extend(rows)
+        return kept
 
     def __init__(self, store: InstitutionalStore, client: HttpJsonClient | None = None) -> None:
         self.store = store
@@ -306,6 +336,7 @@ class InstitutionalIngestor:
                     headers,
                     internal_by_alpaca=internal_by_alpaca,
                 )
+                bars = self._filter_adjustment_mismatch(bars, as_of, errors)
                 self.store.put_price_bars(bars)
                 bars_stored += len(bars)
             except IngestionError as exc:
