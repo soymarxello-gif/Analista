@@ -53,6 +53,8 @@ jobs:
           mde_args=()
           if [ -n "$MDE_DB" ] && [ -n "$MDE_LATEST" ]; then
             mde_args=(--source auto --mde-db "$MDE_DB" --mde-latest-bar-date "$MDE_LATEST" --refresh-candidates)
+          else
+            echo "::warning::Market Data Engine publication was not staged; scanning without MDE source"
           fi
             python tools/scheduled_scan.py --scheduled-slot "$SCHEDULED_SLOT" --ingest-live $FORCE_ARG --json-out reports/latest_scan.json "${mde_args[@]}"
       - name: Render HTML report (optional)
