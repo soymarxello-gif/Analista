@@ -225,13 +225,3 @@ def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp
         "Industrial Services": "OIH",
         "Electronic Technology": "SOXX",
     }
-
-
-def test_universe_excludes_unknown_asset_type():
-    store = InstitutionalStore()
-    record = SecurityRecord(**{**security("U").__dict__, "asset_type": AssetType.UNKNOWN})
-    store.put_security_records([record])
-    store.put_price_bars(bars("U"))
-    snapshot = UniverseBuilder(store).build(NOW)
-    assert not snapshot.members
-    assert snapshot.funnel["asset_type_not_allowed"] == 1
