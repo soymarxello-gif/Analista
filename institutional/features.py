@@ -10,6 +10,7 @@ from .indicators import (
     compute_indicators,
     ema,
     relative_return,
+    relative_return_aligned,
     weekly_trend,
 )
 from .models import PriceBar
@@ -20,6 +21,7 @@ __all__ = [
     "calendar_weekly_closes",
     "ema",
     "relative_return",
+    "relative_return_aligned",
     "weekly_trend",
 ]
 
@@ -79,10 +81,10 @@ class DiscoveryEngine:
 
         market_closes = [bar.close for bar in market_bars or []]
         sector_closes = [bar.close for bar in sector_bars or []]
-        market_rs = relative_return(closes, market_closes, 20)
-        sector_rs = relative_return(closes, sector_closes, 20)
-        market_rs63 = relative_return(closes, market_closes, 63)
-        sector_rs63 = relative_return(closes, sector_closes, 63)
+        market_rs = relative_return_aligned(bars, market_bars or [], 20)
+        sector_rs = relative_return_aligned(bars, sector_bars or [], 20)
+        market_rs63 = relative_return_aligned(bars, market_bars or [], 63)
+        sector_rs63 = relative_return_aligned(bars, sector_bars or [], 63)
 
         numeric = [rsi6, rsi14, relative_volume, closes[-1], ema20, ema50, ema200]
         if not all(isfinite(value) for value in numeric):
