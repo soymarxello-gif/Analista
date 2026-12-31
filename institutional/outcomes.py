@@ -4,13 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from math import floor
 
-from .models import Outcome, PriceBar, SignalEvent
-from .store import InstitutionalStore
-
 import pandas as pd
 
 from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
 
+from .models import Outcome, PriceBar, SignalEvent
+from .store import InstitutionalStore
 
 @dataclass(frozen=True)
 class CostModel:
