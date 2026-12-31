@@ -54,7 +54,7 @@ def test_report_warn_when_signals_are_data_blocked():
 def test_report_pass_on_clean_completed_run():
     payload = {
         "status": "COMPLETED",
-        "ingestion": {"status": "COMPLETE"},
+        "ingestion": {"status": "COMPLETE", "source": "MARKET_DATA_ENGINE"},
         "errors": [],
         "market_regime": {"status": "RISK_ON"},
         "signals": [{"state": "READY_FOR_NEXT_SESSION"}],
