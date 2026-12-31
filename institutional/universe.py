@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -21,8 +22,8 @@ class UniversePolicy:
     allowed_exchanges: frozenset[str] = frozenset({"NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS"})
     allowed_asset_types: frozenset[AssetType] = frozenset({AssetType.COMMON_STOCK, AssetType.ETF})
     allowed_currencies: frozenset[str] = frozenset({"USD"})
-    excluded_name_contains: frozenset[str] = frozenset()
-    
+    excluded_name_contains: frozenset[tuple[str, ...]] = frozenset()
+
 
 @dataclass(frozen=True)
 class UniverseMember:
@@ -54,6 +55,17 @@ class UniverseSnapshot:
         return counts
 
 
+def expected_latest_session(as_of: datetime) -> date:
+    """Latest XNYS session whose daily bar is final at ``as_of`` (close + 20 min grace)."""
+    local_date = as_of.astimezone(NEW_YORK_TZ).date()
+    stamp = pd.Timestamp(local_date)
+    if XNYS.is_session(stamp):
+        if is_daily_bar_final(local_date, as_of):
+            return local_date
+        return XNYS.previous_session(stamp).date()
+    return XNYS.date_to_session(stamp, direction="previous").date()
+
+
 def policy_from_config(config: dict[str, object] | None = None) -> UniversePolicy:
     """Build the universe policy from config.yaml (safe defaults when absent)."""
     settings = config if isinstance(config, dict) else {}
@@ -63,9 +75,6 @@ def policy_from_config(config: dict[str, object] | None = None) -> UniversePolic
     engine = engine if isinstance(engine, dict) else {}
     universe = settings.get("universe")
     universe = universe if isinstance(universe, dict) else {}
-    excluded_names = frozenset(
-        str(item).strip().casefold() for item in (universe.get("exclude_name_contains") or []) if str(item).strip()
-    )
 
     def _number(source: dict[str, object], key: str, default: float) -> float:
         try:
@@ -77,25 +86,19 @@ def policy_from_config(config: dict[str, object] | None = None) -> UniversePolic
         history = int(engine.get("required_history_sessions", 220))
     except (TypeError, ValueError):
         history = 220
+    excluded_names = frozenset(
+        tuple(re.findall(r"[a-z0-9]+", str(item).casefold()))
+        for item in (universe.get("exclude_name_contains") or [])
+        if str(item).strip()
+    )
     return UniversePolicy(
         minimum_price_usd=_number(filters, "min_price", 10.0),
         minimum_stock_market_cap_usd=_number(filters, "min_market_cap_usd", 2_500_000_000.0),
         minimum_history_sessions=history,
-        excluded_name_contains=excluded_names,        
+        excluded_name_contains=excluded_names,
     )
 
 
-def expected_latest_session(as_of: datetime) -> date:
-    """Latest XNYS session whose daily bar is final at ``as_of`` (close + 20 min grace)."""
-    local_date = as_of.astimezone(NEW_YORK_TZ).date()
-    stamp = pd.Timestamp(local_date)
-    if XNYS.is_session(stamp):
-        if is_daily_bar_final(local_date, as_of):
-            return local_date
-        return XNYS.previous_session(stamp).date()
-    return XNYS.date_to_session(stamp, direction="previous").date()
-    
-    
 class UniverseBuilder:
     """Builds the full eligible universe; it never applies an arbitrary top-N cap."""
 
@@ -152,10 +155,17 @@ class UniverseBuilder:
         ):
             reasons.append("stock_market_cap_below_minimum")
         if security.asset_type != AssetType.ETF and self.policy.excluded_name_contains:
-            name = (security.name or "").casefold()
-            if any(token in name for token in self.policy.excluded_name_contains):
+            tokens = tuple(re.findall(r"[a-z0-9]+", (security.name or "").casefold()))
+            if any(self._contains_phrase(tokens, phrase) for phrase in self.policy.excluded_name_contains):
                 reasons.append("excluded_name_contains")
         return reasons
+
+    @staticmethod
+    def _contains_phrase(tokens: tuple[str, ...], phrase: tuple[str, ...]) -> bool:
+        size = len(phrase)
+        if not size:
+            return False
+        return any(tokens[index : index + size] == phrase for index in range(len(tokens) - size + 1))
 
     @staticmethod
     def _security_warnings(security: SecurityRecord) -> list[str]:
