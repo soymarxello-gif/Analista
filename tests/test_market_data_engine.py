@@ -247,3 +247,13 @@ def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp
         "Industrial Services": "OIH",
         "Electronic Technology": "SOXX",
     }
+
+
+def test_asset_type_contract_stock_adr_etf_and_unknown():
+    from institutional.market_data_engine import _asset_type
+
+    assert _asset_type("stock") == AssetType.COMMON_STOCK
+    assert _asset_type("adr") == AssetType.COMMON_STOCK
+    assert _asset_type("etf") == AssetType.ETF
+    assert _asset_type("warrant") == AssetType.UNKNOWN
+    assert _asset_type(None) == AssetType.UNKNOWN

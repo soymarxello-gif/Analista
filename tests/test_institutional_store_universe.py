@@ -192,3 +192,37 @@ def test_universe_applies_exclude_name_contains_from_config():
     snapshot = UniverseBuilder(store, policy).build(NOW)
     assert not snapshot.members
     assert snapshot.funnel["excluded_name_contains"] == 1
+
+
+def test_exclude_name_contains_matches_whole_words_only():
+    store = InstitutionalStore()
+    records = [
+        SecurityRecord(**{**security("UPS").__dict__, "name": "United Parcel Service"}),
+        SecurityRecord(**{**security("BRT").__dict__, "name": "Bright Corp"}),
+        SecurityRecord(**{**security("NTRS").__dict__, "name": "Northern Trust Corp"}),
+    ]
+    store.put_security_records(records)
+    for record in records:
+        store.put_price_bars(bars(record.symbol))
+    policy = policy_from_config({"universe": {"exclude_name_contains": ["Unit", "Right"]}})
+    snapshot = UniverseBuilder(store, policy).build(NOW)
+    assert {member.security.symbol for member in snapshot.members} == {"UPS", "BRT", "NTRS"}
+
+def test_exclude_name_contains_still_blocks_warrant_names():
+    store = InstitutionalStore()
+    record = SecurityRecord(**{**security("WRT").__dict__, "name": "Acme Corp Warrant"})
+    store.put_security_records([record])
+    store.put_price_bars(bars("WRT"))
+    policy = policy_from_config({"universe": {"exclude_name_contains": ["Warrant", "Unit"]}})
+    snapshot = UniverseBuilder(store, policy).build(NOW)
+    assert not snapshot.members
+    assert snapshot.funnel["excluded_name_contains"] == 1
+
+
+def test_default_config_does_not_exclude_trust_names():
+    from pathlib import Path
+
+    import yaml
+
+    config = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8"))
+    assert "Trust" not in config["universe"]["exclude_name_contains"]

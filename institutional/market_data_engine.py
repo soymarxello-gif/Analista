@@ -22,7 +22,7 @@ def _asset_type(value: str | None) -> AssetType:
     normalized = (value or "").strip().lower()
     if normalized == "etf":
         return AssetType.ETF
-    if normalized in {"stock", "common_stock", "common stock", "equity"}:
+    if normalized in {"stock", "common_stock", "common stock", "equity", "adr"}:
         return AssetType.COMMON_STOCK
     return AssetType.UNKNOWN
 
