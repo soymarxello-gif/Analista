@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .features import ema
 from .store import InstitutionalStore
@@ -45,6 +45,7 @@ class MarketRegimeEngine:
     VIX_LOW = 16.0
     CONTEXT_VIX_SOURCE = "FRED_ALFRED"
     CONTEXT_VIX_SERIES = "VIXCLS"
+    CONTEXT_VIX_MAX_AGE_DAYS = 5
 
     def evaluate(self, store: InstitutionalStore, as_of: datetime) -> MarketRegime:
         components: dict[str, bool] = {}
@@ -120,6 +121,14 @@ class MarketRegimeEngine:
         if not observations:
             return None
         latest = max(observations, key=lambda item: str(item.get("event_time", "")))
+        try:
+            observed = datetime.fromisoformat(str(latest.get("event_time")))
+        except ValueError:
+            return None
+        if observed.tzinfo is None:
+            observed = observed.replace(tzinfo=timezone.utc)
+        if (as_of - observed).days > self.CONTEXT_VIX_MAX_AGE_DAYS:
+            return None
         payload = latest.get("payload") or {}
         try:
             return float(payload.get("value"))
