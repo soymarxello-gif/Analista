@@ -59,10 +59,18 @@ class HttpJsonClient:
                     body = response.read().decode("utf-8")
                     content_type = response.headers.get("Content-Type", "")
                     return json.loads(body) if "json" in content_type or body.lstrip().startswith(("{", "[")) else body
-            except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-                last = exc
-                if isinstance(exc, HTTPError) and exc.code in {400, 401, 403, 404}:
+            except HTTPError as exc:
+                try:
+                    detail = exc.read().decode("utf-8", "replace").strip()[:300]
+                except Exception:
+                    detail = ""
+                last = IngestionError(f"HTTP {exc.code}: {detail}") if detail else exc
+                if exc.code in {400, 401, 403, 404}:
                     break
+                if attempt + 1 < attempts:
+                    time.sleep(0.5 * 2**attempt)
+            except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+                last = exc
                 if attempt + 1 < attempts:
                     time.sleep(0.5 * 2**attempt)
         raise IngestionError(f"provider request failed: {last}")
