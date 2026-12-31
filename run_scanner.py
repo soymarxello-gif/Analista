@@ -96,6 +96,9 @@ def main() -> int:
             if candidates:
                 refresh = ingestor.refresh_bars(candidates, as_of=as_of)
                 ingestion = {**(ingestion or {}), "candidate_refresh": refresh.__dict__}
+        if args.ingest_live:
+            # FRED macro series (VIXCLS) must be stored before the regime evaluation.
+            ingestor.ingest_macro_context(as_of=as_of)
         result = InstitutionalRuntime(store, configuration=config).run(as_of)
         context_ingestion = None
         if args.ingest_live:
