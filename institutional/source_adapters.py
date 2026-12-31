@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from .models import AssetType, SecurityRecord
@@ -102,7 +102,7 @@ def sec_company_fact_as_of(
     eligible: list[CompanyFactValue] = []
     for item in values:
         try:
-            filed = datetime.fromisoformat(item["filed"]).replace(tzinfo=timezone.utc)
+            filed = datetime.fromisoformat(item["filed"]).replace(tzinfo=timezone.utc) + timedelta(days=1)
             period_end = date.fromisoformat(item["end"])
             value = float(item["val"])
         except (KeyError, TypeError, ValueError):
