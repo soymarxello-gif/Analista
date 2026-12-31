@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from institutional.models import DecisionState, PriceBar, SignalEvent
 from institutional.outcomes import OutcomeEvaluator
@@ -114,3 +114,16 @@ def test_promotion_requires_positive_confidence_interval_and_sample():
     assert report.metrics.closed >= 200
     assert report.metrics.expectancy_ci95[0] > 0
     assert report.eligible_for_promotion
+
+
+def test_evaluation_boundary_includes_same_day_premarket_session():
+    # 2026-12-31 13:00 UTC = 08:00 ET (premarket, después de la etiqueta 00:00 NY)
+    boundary = OutcomeEvaluator._evaluation_boundary(datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc))
+    session_label = datetime(2026, 12, 31, 5, 0, tzinfo=timezone.utc)  # 00:00 America/New_York
+    assert boundary < session_label
+
+
+def test_evaluation_boundary_keeps_after_close_decision():
+    # 2026-12-31 01:00 UTC = 20:00 ET del 30/12 (sesión 30/12 ya cerrada)
+    decision = datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc)
+    assert OutcomeEvaluator._evaluation_boundary(decision) == decision
