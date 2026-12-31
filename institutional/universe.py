@@ -21,6 +21,7 @@ class UniversePolicy:
     allowed_exchanges: frozenset[str] = frozenset({"NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS"})
     allowed_asset_types: frozenset[AssetType] = frozenset({AssetType.COMMON_STOCK, AssetType.ETF})
     allowed_currencies: frozenset[str] = frozenset({"USD"})
+    excluded_name_contains: frozenset[str] = frozenset()
     
 
 @dataclass(frozen=True)
@@ -60,6 +61,11 @@ def policy_from_config(config: dict[str, object] | None = None) -> UniversePolic
     filters = filters if isinstance(filters, dict) else {}
     engine = settings.get("institutional_engine")
     engine = engine if isinstance(engine, dict) else {}
+    universe = settings.get("universe")
+    universe = universe if isinstance(universe, dict) else {}
+    excluded_names = frozenset(
+        str(item).strip().casefold() for item in (universe.get("exclude_name_contains") or []) if str(item).strip()
+    )
 
     def _number(source: dict[str, object], key: str, default: float) -> float:
         try:
@@ -75,6 +81,7 @@ def policy_from_config(config: dict[str, object] | None = None) -> UniversePolic
         minimum_price_usd=_number(filters, "min_price", 10.0),
         minimum_stock_market_cap_usd=_number(filters, "min_market_cap_usd", 2_500_000_000.0),
         minimum_history_sessions=history,
+        excluded_name_contains=excluded_names,        
     )
 
 
@@ -144,6 +151,10 @@ class UniverseBuilder:
             and security.market_cap_usd < self.policy.minimum_stock_market_cap_usd
         ):
             reasons.append("stock_market_cap_below_minimum")
+        if security.asset_type != AssetType.ETF and self.policy.excluded_name_contains:
+            name = (security.name or "").casefold()
+            if any(token in name for token in self.policy.excluded_name_contains):
+                reasons.append("excluded_name_contains")
         return reasons
 
     @staticmethod

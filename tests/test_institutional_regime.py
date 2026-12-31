@@ -82,12 +82,13 @@ def test_regime_falls_back_to_fred_vix_when_vix_bars_are_missing():
     assert regime.diagnostics["vix_source"] == "FRED_ALFRED:VIXCLS"
 
 
-def test_regime_ignores_fred_vix_not_yet_available():
+def test_regime_ignores_stale_fred_vix():
     store = InstitutionalStore()
     for symbol in ("SPY", "QQQ", "IWM"):
         store.put_price_bars(_bars(symbol, 0.2))
     store.put_context_observation(
-        "FRED_ALFRED", "VIXCLS", NOW, NOW + timedelta(hours=1), "COMPLETE", {"value": 12.0}
+        "FRED_ALFRED", "VIXCLS", NOW - timedelta(days=30), NOW - timedelta(hours=1),
+        "COMPLETE", {"value": 12.0},
     )
     regime = MarketRegimeEngine().evaluate(store, NOW)
     assert "vix_unavailable" in regime.reasons

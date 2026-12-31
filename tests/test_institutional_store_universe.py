@@ -181,3 +181,14 @@ def test_universe_excludes_security_missing_expected_session():
     snapshot = UniverseBuilder(store).build(NOW)
     assert not snapshot.members
     assert snapshot.funnel["stale_price_history"] == 1
+
+
+def test_universe_applies_exclude_name_contains_from_config():
+    store = InstitutionalStore()
+    record = SecurityRecord(**{**security("ETN1").__dict__, "name": "Acme 2x ETN Fund"})
+    store.put_security_records([record])
+    store.put_price_bars(bars("ETN1"))
+    policy = policy_from_config({"universe": {"exclude_name_contains": ["ETN", "Fund"]}})
+    snapshot = UniverseBuilder(store, policy).build(NOW)
+    assert not snapshot.members
+    assert snapshot.funnel["excluded_name_contains"] == 1
