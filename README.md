@@ -133,6 +133,9 @@ y la tabla de señales (setup, calidad, trigger/stop/target).
 - La capa auditada no sustituye revisión manual.
 - El ranking productivo no cambia hasta validar varias corridas.
 - No ejecuta órdenes.
+- **Los replays históricos no son un backtest**: reconstruyen sobre precios ajustados y el
+  universo/sectores de la publicación actual (riesgo de look-ahead y sesgo de supervivencia).
+  Los outcomes y el walk-forward sirven para seguimiento de calidad, no para validar estrategia.
 
 ## Advertencia
 

@@ -58,6 +58,28 @@ class FakeClient:
         raise AssertionError(url)
 
 
+class _ScreenerClient:
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = 0
+
+    def request(self, url, *, headers=None, timeout=30.0, attempts=3):
+        self.calls += 1
+        return self.payload
+
+
+def test_nasdaq_screener_accepts_both_rows_shapes():
+    from institutional.ingestion import InstitutionalIngestor
+    from institutional.store import InstitutionalStore
+
+    table_shape = {"data": {"table": {"rows": [{"symbol": "AAA", "marketCap": "$1,000,000"}]}}}
+    plain_shape = {"data": {"rows": [{"symbol": "AAA", "marketCap": "$1,000,000"}]}}
+    ingestor = InstitutionalIngestor(InstitutionalStore(), client=_ScreenerClient(table_shape))
+    assert ingestor._nasdaq_market_caps() == {"AAA": 1_000_000.0}
+    ingestor = InstitutionalIngestor(InstitutionalStore(), client=_ScreenerClient(plain_shape))
+    assert ingestor._nasdaq_market_caps() == {"AAA": 1_000_000.0}
+
+
 def test_live_ingestion_populates_store_and_excludes_non_common(monkeypatch):
     monkeypatch.setenv("APCA_API_KEY_ID", "key")
     monkeypatch.setenv("APCA_API_SECRET_KEY", "secret")

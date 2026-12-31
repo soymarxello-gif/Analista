@@ -509,19 +509,28 @@ class InstitutionalIngestor:
         headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
         stored = 0
         for symbol in symbols:
-            params = urlencode(
-                {
-                    "feed": feed,
-                    "limit": 1000,
-                    "expiration_date_gte": as_of.date().isoformat(),
-                    "expiration_date_lte": (as_of + timedelta(days=45)).date().isoformat(),
-                }
-            )
+            snapshots: dict[str, object] = {}
+            page_token: str | None = None
             try:
-                payload = self.client.request(f"{self.ALPACA_OPTION_CHAIN}/{symbol}?{params}", headers=headers)
-                snapshots = payload.get("snapshots", {})
-                if not isinstance(snapshots, dict):
-                    raise IngestionError("option snapshots response has invalid shape")
+                while True:
+                    params: dict[str, str] = {
+                        "feed": feed,
+                        "limit": "1000",
+                        "expiration_date_gte": as_of.date().isoformat(),
+                        "expiration_date_lte": (as_of + timedelta(days=45)).date().isoformat(),
+                    }
+                    if page_token:
+                        params["page_token"] = page_token
+                    payload = self.client.request(
+                        f"{self.ALPACA_OPTION_CHAIN}/{symbol}?{urlencode(params)}", headers=headers
+                    )
+                    page = payload.get("snapshots", {})
+                    if not isinstance(page, dict):
+                        raise IngestionError("option snapshots response has invalid shape")
+                    snapshots.update(page)
+                    page_token = payload.get("next_page_token")
+                    if not page_token or len(snapshots) >= 20000:
+                        break
                 quotes = [item.get("latestQuote", {}) for item in snapshots.values()]
                 valid_spreads = [
                     (float(item["ap"]) - float(item["bp"])) / ((float(item["ap"]) + float(item["bp"])) / 2)
@@ -538,7 +547,9 @@ class InstitutionalIngestor:
                         "feed": feed.upper(),
                         "execution_grade": feed == "opra",
                         "contracts": len(snapshots),
-                        "median_spread_pct": sorted(valid_spreads)[len(valid_spreads) // 2] * 100 if valid_spreads else None,
+                        "median_spread_pct": sorted(valid_spreads)[len(valid_spreads) // 2] * 100
+                        if valid_spreads
+                        else None,
                         "open_interest_available": False,
                         "dealer_gamma_claimed": False,
                     },
@@ -603,8 +614,11 @@ class InstitutionalIngestor:
                     volume_ = int(item["v"])
                     if min(open_, high_, low_, close_) <= 0:
                         continue
-                    if high_ < max(open_, close_, low_) or low_ > min(open_, close_, high_):
+                    tolerance = 1e-9 * max(1.0, abs(close_))
+                    if high_ < max(open_, close_, low_) - tolerance or low_ > min(open_, close_, high_) + tolerance:
                         continue
+                    high_ = max(high_, open_, close_, low_)
+                    low_ = min(low_, open_, close_, high_)
                     if volume_ < 0:
                         continue
                     session = datetime.fromisoformat(str(item["t"]).replace("Z", "+00:00"))
@@ -645,9 +659,12 @@ class InstitutionalIngestor:
         params = urlencode({"tableonly": "true", "limit": 10000, "offset": 0, "download": "true"})
         payload = self.client.request(f"{self.NASDAQ_SCREENER}?{params}")
         try:
-            rows = payload["data"]["table"]["rows"]
-        except (KeyError, TypeError) as exc:
+            data = payload["data"]
+            rows = (data.get("table") or {}).get("rows") or data.get("rows")
+        except (KeyError, TypeError, AttributeError) as exc:
             raise IngestionError("Nasdaq screener response has invalid shape") from exc
+        if rows is None:
+            raise IngestionError("Nasdaq screener response has invalid shape")
         result: dict[str, float] = {}
         for row in rows or []:
             symbol = str(row.get("symbol", "")).upper().replace(".", "-")

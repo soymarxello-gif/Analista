@@ -62,3 +62,23 @@ def test_baseline_bundle_contains_consistent_database_snapshot_and_hashes(tmp_pa
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["database_sha256"]
         assert set(archive.namelist()) == {"institutional.sqlite", "config.yaml", "manifest.json"}
+
+
+def test_sec_fact_is_not_available_on_the_filing_day_itself():
+    payload = {
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            {"end": "2026-06-30", "filed": "2026-07-21", "val": 100, "accn": "today", "form": "10-Q"},
+                        ]
+                    }
+                }
+            }
+        }
+    }
+    assert sec_company_fact_as_of(payload, "us-gaap", "Revenues", "USD", NOW) is None
+    later = datetime(2026, 7, 22, 0, 0, tzinfo=timezone.utc)
+    fact = sec_company_fact_as_of(payload, "us-gaap", "Revenues", "USD", later)
+    assert fact is not None and fact.value == 100
