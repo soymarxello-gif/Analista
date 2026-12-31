@@ -66,6 +66,8 @@ def main() -> int:
     _ensure_parent_dir(args.db)
     store = InstitutionalStore(args.db)
     try:
+        # H5: rebuild market data every run; the persisted store keeps only signals/outcomes.
+        store.clear_market_data()
         ingestion: dict[str, object] | None = None
         ingestor = InstitutionalIngestor(store)
         source_used: str | None = None
