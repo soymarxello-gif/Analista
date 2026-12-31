@@ -181,17 +181,19 @@ def test_refresh_bars_keeps_session_after_close_grace(monkeypatch):
     assert result.bars_stored == 2
 
 
-class _FredStubClient:
+class _FredDotClient:
     def request(self, url, *, headers=None, timeout=30.0, attempts=3):
-        return {"observations": [{"date": "2026-12-30", "value": "14.5",
-                                  "realtime_start": "2026-12-30", "realtime_end": "2026-12-30"}]}
+        return {"observations": [
+            {"date": "2026-12-30", "value": ".", "realtime_start": "2026-12-30", "realtime_end": "2026-12-30"},
+            {"date": "2026-12-29", "value": "14.5", "realtime_start": "2026-12-29", "realtime_end": "2026-12-29"},
+        ]}
 
 
-def test_ingest_macro_context_stores_fred_vix_for_regime(monkeypatch):
+def test_ingest_fred_skips_missing_dot_observation(monkeypatch):
     monkeypatch.setenv("FRED_API_KEY", "test-key")
     store = InstitutionalStore()
-    ingestor = InstitutionalIngestor(store, client=_FredStubClient())
-    as_of = datetime(2026, 12, 31, 0, 10, tzinfo=timezone.utc)
+    ingestor = InstitutionalIngestor(store, client=_FredDotClient())
+    as_of = datetime(2026, 12, 31, 0, 56, tzinfo=timezone.utc)
     assert ingestor.ingest_macro_context(as_of=as_of) == 7
     vix = [item for item in store.context_as_of(as_of, source="FRED_ALFRED") if item["series"] == "VIXCLS"]
     assert vix and vix[-1]["payload"]["value"] == 14.5
