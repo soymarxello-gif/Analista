@@ -5,8 +5,12 @@ from datetime import date, datetime, timedelta, timezone
 from institutional.models import AssetType, PriceBar, SecurityRecord
 from institutional.runtime import InstitutionalRuntime
 from institutional.store import InstitutionalStore
-from institutional.universe import UniverseBuilder, UniversePolicy, policy_from_config
-from institutional.universe import expected_latest_session  # (o sumarlo al import existente)
+from institutional.universe import (
+    UniverseBuilder,
+    UniversePolicy,
+    expected_latest_session,
+    policy_from_config,
+)
 
 NOW = datetime(2026, 7, 21, 20, tzinfo=timezone.utc)
 
