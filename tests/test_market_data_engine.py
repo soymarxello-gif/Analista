@@ -179,6 +179,25 @@ def test_load_publication_excludes_reference_etfs_from_operable_securities(tmp_p
     store.close()
 
 
+def test_load_publication_marks_unknown_asset_types_instead_of_common_stock(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO assets VALUES ('WEIRD','Weird Instrument','etn','NYSE',NULL,NULL,'USD',1)")
+    conn.execute("INSERT INTO daily_bars VALUES ('WEIRD','2026-12-22',50.0,51.0,49.0,50.0,50.0,1000)")
+    conn.commit()
+    conn.close()
+
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 23, 14, 20, tzinfo=timezone.utc)
+    load_publication(db, store, latest_bar_date="2026-12-22")
+
+    securities = {record.symbol: record for record in store.securities_as_of(as_of)}
+    assert securities["WEIRD"].asset_type == AssetType.UNKNOWN
+    assert securities["TEST"].asset_type == AssetType.COMMON_STOCK
+    store.close()
+
+
 def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp_path):
     db = tmp_path / "mde.db"
     conn = sqlite3.connect(db)
@@ -206,3 +225,13 @@ def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp
         "Industrial Services": "OIH",
         "Electronic Technology": "SOXX",
     }
+
+
+def test_universe_excludes_unknown_asset_type():
+    store = InstitutionalStore()
+    record = SecurityRecord(**{**security("U").__dict__, "asset_type": AssetType.UNKNOWN})
+    store.put_security_records([record])
+    store.put_price_bars(bars("U"))
+    snapshot = UniverseBuilder(store).build(NOW)
+    assert not snapshot.members
+    assert snapshot.funnel["asset_type_not_allowed"] == 1
