@@ -370,7 +370,7 @@ class InstitutionalIngestor:
                     "observation_start": (market_day - timedelta(days=800)).isoformat(),
                     "observation_end": market_day.isoformat(),
                     "sort_order": "desc",
-                    "limit": 1,
+                    "limit": 5,
                 }
             )
             try:
