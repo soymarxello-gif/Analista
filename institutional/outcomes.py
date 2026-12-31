@@ -11,6 +11,7 @@ from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
 from .models import Outcome, PriceBar, SignalEvent
 from .store import InstitutionalStore
 
+
 @dataclass(frozen=True)
 class CostModel:
     entry_slippage_bps: float = 5.0
