@@ -226,3 +226,15 @@ def test_default_config_does_not_exclude_trust_names():
 
     config = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8"))
     assert "Trust" not in config["universe"]["exclude_name_contains"]
+
+
+def test_clear_market_data_keeps_signals_and_outcomes():
+    store = InstitutionalStore()
+    store.put_security_records([security("AAA")])
+    store.put_price_bars(bars("AAA"))
+    store.put_signal(signal())
+    store.clear_market_data()
+    counts = store.table_counts()
+    assert counts["securities"] == 0
+    assert counts["bars"] == 0
+    assert counts["signals"] == 1
