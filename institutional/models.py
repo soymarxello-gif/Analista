@@ -19,6 +19,7 @@ def require_utc(value: datetime, field_name: str) -> datetime:
 class AssetType(StrEnum):
     COMMON_STOCK = "COMMON_STOCK"
     ETF = "ETF"
+    UNKNOWN = "UNKNOWN"
 
 
 class DataStatus(StrEnum):
