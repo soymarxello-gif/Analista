@@ -349,16 +349,18 @@ class InstitutionalIngestor:
             self.store.record_source_health("FRED_ALFRED", as_of, "UNAVAILABLE", 0.0, None, "FRED_API_KEY missing")
             return 0
         stored = 0
+        # FRED rejects dates in the future; use the New York calendar date (never ahead of UTC).
+        market_day = as_of.astimezone(NEW_YORK_TZ).date()
         for series in self.FRED_SERIES:
             params = urlencode(
                 {
                     "series_id": series,
                     "api_key": api_key,
                     "file_type": "json",
-                    "realtime_start": as_of.date().isoformat(),
-                    "realtime_end": as_of.date().isoformat(),
-                    "observation_start": (as_of - timedelta(days=800)).date().isoformat(),
-                    "observation_end": as_of.date().isoformat(),
+                    "realtime_start": market_day.isoformat(),
+                    "realtime_end": market_day.isoformat(),
+                    "observation_start": (market_day - timedelta(days=800)).isoformat(),
+                    "observation_end": market_day.isoformat(),
                     "sort_order": "desc",
                     "limit": 1,
                 }
