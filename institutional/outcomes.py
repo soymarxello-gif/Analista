@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from math import floor
 
 import pandas as pd
-
 from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
 
 from .models import Outcome, PriceBar, SignalEvent
@@ -34,7 +33,7 @@ class OutcomeEvaluator:
         self.costs = costs
 
     def evaluate(self, signal: SignalEvent, evaluated_at: datetime | None = None) -> Outcome:
-        evaluated_at = evaluated_at or datetime.now(timezone.utc)
+        evaluated_at = evaluated_at or datetime.now(UTC)
         bars = self.store.bars_after(
             signal.symbol,
             self._evaluation_boundary(signal.decision_time),
