@@ -198,6 +198,28 @@ def test_load_publication_marks_unknown_asset_types_instead_of_common_stock(tmp_
     store.close()
 
 
+def test_load_publication_keeps_rounding_tight_bars_and_drops_broken_ones(tmp_path):
+    db = tmp_path / "mde.db"
+    _mde_database(db)
+    conn = sqlite3.connect(db)
+    # adjusted_close 3.5e-15 por encima de high*scale -> antes se descartaba
+    conn.execute("INSERT INTO daily_bars VALUES ('TEST','2026-12-23',90.0,90.0,89.0,90.0,33.33333333333334,1000)")
+    # high 80 < close 90 -> sigue siendo inválida y se descarta
+    conn.execute("INSERT INTO daily_bars VALUES ('TEST','2026-12-24',90.0,80.0,89.0,90.0,90.0,1000)")
+    conn.commit()
+    conn.close()
+
+    store = InstitutionalStore()
+    as_of = datetime(2026, 12, 24, 14, 20, tzinfo=timezone.utc)
+    load_publication(db, store, latest_bar_date="2026-12-24")
+
+    bars = store.bars_as_of("TEST", as_of)
+    dates = [bar.session.date().isoformat() for bar in bars]
+    assert "2026-12-23" in dates
+    assert "2026-12-24" not in dates
+    store.close()
+
+
 def test_sector_benchmarks_prefers_sector_etf_and_falls_back_to_industry_etf(tmp_path):
     db = tmp_path / "mde.db"
     conn = sqlite3.connect(db)
