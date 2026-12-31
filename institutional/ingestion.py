@@ -660,10 +660,12 @@ class InstitutionalIngestor:
         params = urlencode({"tableonly": "true", "limit": 10000, "offset": 0, "download": "true"})
         payload = self.client.request(f"{self.NASDAQ_SCREENER}?{params}")
         try:
-            rows = payload["data"]["table"]["rows"]
-        except (KeyError, TypeError) as exc:
+            data = payload["data"]
+            rows = (data.get("table") or {}).get("rows") or data.get("rows")
+        except (KeyError, TypeError, AttributeError) as exc:
             raise IngestionError("Nasdaq screener response has invalid shape") from exc
-        result: dict[str, float] = {}
+        if rows is None:
+            raise IngestionError("Nasdaq screener response has invalid shape")
         for row in rows or []:
             symbol = str(row.get("symbol", "")).upper().replace(".", "-")
             raw = str(row.get("marketCap") or "").replace("$", "").replace(",", "").strip()
