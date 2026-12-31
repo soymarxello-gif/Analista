@@ -138,7 +138,6 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             # Ruido de coma flotante al escalar por adjustment_factor: normaliza en vez de descartar.
             high_ = max(high_, open_, close_, low_)
             low_ = min(low_, open_, close_, high_)
-                continue
             volume = int(round(float(row["volume"] or 0)))
             if volume < 0:
                 continue
