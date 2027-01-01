@@ -124,15 +124,13 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
         securities = len(records)
 
         bar_columns = {row["name"] for row in conn.execute("PRAGMA table_info(daily_bars)")}
-        source_rank = (
-            "CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END"
-            if "source" in bar_columns
-            else "0"
-        )
+        order_by = "ticker, date"
+        if "source" in bar_columns:
+            order_by += ", CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END"
         batch: list[PriceBar] = []
         for row in conn.execute(
             "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
-            f"FROM daily_bars WHERE date <= ? ORDER BY ticker, date, {source_rank}",  # nosec B608
+            f"FROM daily_bars WHERE date <= ? ORDER BY {order_by}",  # nosec B608
             (latest_bar_date,),
         ):
             open_, high_, low_, close_, adjusted, raw_close, adjustment_factor = _ohlc(row)
