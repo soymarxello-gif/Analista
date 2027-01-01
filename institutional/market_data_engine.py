@@ -98,7 +98,6 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
             f"FROM daily_bars WHERE date <= ? ORDER BY ticker, date, {source_rank}",  # nosec B608
             (latest_bar_date,),
         ):
-
         records: list[SecurityRecord] = []
         if has_universe_source:
             asset_rows = conn.execute(
