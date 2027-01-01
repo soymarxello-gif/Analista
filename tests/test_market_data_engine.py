@@ -257,3 +257,14 @@ def test_asset_type_contract_stock_adr_etf_and_unknown():
     assert _asset_type("etf") == AssetType.ETF
     assert _asset_type("warrant") == AssetType.UNKNOWN
     assert _asset_type(None) == AssetType.UNKNOWN
+
+
+def test_target_session_date_uses_last_completed_xnys_session():
+    from market_data_engine.pipeline import target_session_date
+
+    # 00:30 UTC del 31/12 = 19:30 ET del 30/12 -> sesión 2026-12-30
+    assert target_session_date(datetime(2026, 12, 31, 0, 30, tzinfo=timezone.utc)) == "2026-12-30"
+    # 16:10 ET del 31/12 (antes de close+20) -> 2026-12-30
+    assert target_session_date(datetime(2026, 12, 31, 21, 10, tzinfo=timezone.utc)) == "2026-12-30"
+    # 16:30 ET del 31/12 -> 2026-12-31
+    assert target_session_date(datetime(2026, 12, 31, 21, 30, tzinfo=timezone.utc)) == "2026-12-31"
