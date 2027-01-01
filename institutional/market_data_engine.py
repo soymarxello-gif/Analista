@@ -86,18 +86,7 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
 
         asset_columns = {row["name"] for row in conn.execute("PRAGMA table_info(assets)")}
         has_universe_source = "universe_source" in asset_columns
-        bar_columns = {row["name"] for row in conn.execute("PRAGMA table_info(daily_bars)")}
-        source_rank = (
-            "CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END"
-            if "source" in bar_columns
-            else "0"
-        )
-        batch: list[PriceBar] = []
-        for row in conn.execute(
-            "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
-            f"FROM daily_bars WHERE date <= ? ORDER BY ticker, date, {source_rank}",  # nosec B608
-            (latest_bar_date,),
-        ):
+
         records: list[SecurityRecord] = []
         if has_universe_source:
             asset_rows = conn.execute(
@@ -134,12 +123,16 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
         store.put_security_records(records)
         securities = len(records)
 
+        bar_columns = {row["name"] for row in conn.execute("PRAGMA table_info(daily_bars)")}
+        source_rank = (
+            "CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END"
+            if "source" in bar_columns
+            else "0"
+        )
         batch: list[PriceBar] = []
         for row in conn.execute(
             "SELECT ticker, date, open, high, low, close, adjusted_close, volume "
-            "FROM daily_bars WHERE date <= ? "
-            "ORDER BY ticker, date, "
-            "CASE source WHEN 'yahoo' THEN 2 WHEN 'stooq' THEN 1 ELSE 0 END",
+            f"FROM daily_bars WHERE date <= ? ORDER BY ticker, date, {source_rank}",  # nosec B608
             (latest_bar_date,),
         ):
             open_, high_, low_, close_, adjusted, raw_close, adjustment_factor = _ohlc(row)
