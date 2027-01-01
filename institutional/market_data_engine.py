@@ -168,7 +168,6 @@ def load_publication(db_path: str | Path, store: InstitutionalStore, *, latest_b
 
     return {"securities": securities, "bars": bars}
 
-
 def sector_benchmarks(db_path: str | Path) -> dict[str, str]:
     """Map MDE canonical sectors to a reference ETF symbol.
 
