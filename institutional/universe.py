@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import pandas as pd
 
-from engine.market_clock import NEW_YORK_TZ, XNYS, is_daily_bar_final
+from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
 
 from .models import AssetType, SecurityRecord
 from .store import InstitutionalStore
@@ -56,11 +56,17 @@ class UniverseSnapshot:
 
 
 def expected_latest_session(as_of: datetime) -> date:
-    """Latest XNYS session whose daily bar is final at ``as_of`` (close + 20 min grace)."""
+    """Latest XNYS session whose daily bar is available in the MDE publication.
+
+    MDE sets each bar's available_at to 17:00 ET of its session
+    (institutional/market_data_engine._available_at), so before that the
+    previous session is the expected one.
+    """
     local_date = as_of.astimezone(NEW_YORK_TZ).date()
     stamp = pd.Timestamp(local_date)
     if XNYS.is_session(stamp):
-        if is_daily_bar_final(local_date, as_of):
+        available = datetime.combine(local_date, time(17, 0), tzinfo=NEW_YORK_TZ)
+        if as_of >= available:
             return local_date
         return XNYS.previous_session(stamp).date()
     return XNYS.date_to_session(stamp, direction="previous").date()
