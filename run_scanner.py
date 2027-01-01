@@ -1,3 +1,5 @@
+import os
+
 from __future__ import annotations
 
 import argparse
@@ -13,6 +15,7 @@ from institutional.reporting import assess_report
 from institutional.runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from institutional.selection import SelectionPolicy, select_signals
 from institutional.store import InstitutionalStore
+from tools.state_sync import import_state
 
 
 def _ensure_parent_dir(path: str | Path) -> None:
