@@ -158,6 +158,6 @@ class OutcomeEvaluator:
         skip the very session the signal is for.
         """
         local_date = decision_time.astimezone(NEW_YORK_TZ).date()
-        if XNYS.is_session(pd.Timestamp(local_date)) and decision_time < session_close(local_date):
+        if XNYS.is_session(pd.Timestamp(local_date)) and decision_time < session_open(local_date):
             return datetime.combine(local_date, time.min, tzinfo=NEW_YORK_TZ) - timedelta(microseconds=1)
         return decision_time
