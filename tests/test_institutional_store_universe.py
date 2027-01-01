@@ -229,10 +229,34 @@ def test_default_config_does_not_exclude_trust_names():
 
 
 def test_clear_market_data_keeps_signals_and_outcomes():
+    from institutional.models import DecisionState, SignalEvent
+
     store = InstitutionalStore()
     store.put_security_records([security("AAA")])
     store.put_price_bars(bars("AAA"))
-    store.put_signal(signal())
+    store.put_signal(
+        SignalEvent(
+            signal_id="sig-AAA",
+            symbol="AAA",
+            decision_time=NOW,
+            available_at=NOW,
+            setup_type="BREAKOUT",
+            state=DecisionState.READY_FOR_NEXT_SESSION,
+            setup_quality=80,
+            data_confidence=100,
+            regime_risk=30,
+            execution_readiness=50,
+            trigger_price=101,
+            stop_price=98,
+            target_price=107,
+            maximum_entry=102,
+            expiration_sessions=21,
+            model_version="test",
+            configuration_hash="c",
+            universe_snapshot_hash="u",
+            feature_hash="f",
+        )
+    )
     store.clear_market_data()
     counts = store.table_counts()
     assert counts["securities"] == 0
