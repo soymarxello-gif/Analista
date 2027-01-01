@@ -69,6 +69,23 @@ class Drive:
             fields="id", supportsAllDrives=True,
         ).execute()["id"]
 
+    def replace(self, folder, path):
+        """Create or update a file by name in ``folder`` (service-account upload)."""
+        from googleapiclient.http import MediaFileUpload
+
+        media = MediaFileUpload(str(path), resumable=True)
+        current = self.find(folder, path.name, optional=True)
+        if current:
+            return self.files.update(
+                fileId=current["id"], media_body=media, fields="id", supportsAllDrives=True
+            ).execute()["id"]
+        return self.files.create(
+            body={"name": path.name, "parents": [folder]},
+            media_body=media,
+            fields="id",
+            supportsAllDrives=True,
+        ).execute()["id"]
+
 
 def stage_history(drive, folder, working, expected_date):
     working = Path(working).resolve()

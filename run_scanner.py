@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from institutional.reporting import assess_report
 from institutional.runtime import InstitutionalRuntime, discovery_candidates, serialize_signal
 from institutional.selection import SelectionPolicy, select_signals
 from institutional.store import InstitutionalStore
+from tools.state_sync import import_state
 
 
 def _ensure_parent_dir(path: str | Path) -> None:
@@ -66,6 +68,11 @@ def main() -> int:
     _ensure_parent_dir(args.db)
     store = InstitutionalStore(args.db)
     try:
+        state_file = os.getenv("ANALISTA_STATE_FILE")
+        if state_file:
+            import_state(args.db, state_file)
+        # H5: rebuild market data every run; the persisted store keeps only signals/outcomes.
+        store.clear_market_data()
         ingestion: dict[str, object] | None = None
         ingestor = InstitutionalIngestor(store)
         source_used: str | None = None

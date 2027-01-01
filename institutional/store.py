@@ -450,3 +450,15 @@ class InstitutionalStore:
     def source_health(self) -> list[dict[str, object]]:
         with self._lock:
             return [dict(row) for row in self.connection.execute("SELECT * FROM source_health ORDER BY source, checked_at")]
+
+
+    def clear_market_data(self) -> None:
+        """H5: drop bars/securities/context so every run rebuilds them from the publication.
+
+        signal_events / outcomes / shadow_runs are preserved across runs.
+        """
+        with self._lock:
+            for table in ("price_bars", "security_master", "context_observations", "source_health"):
+                # SQL con fragmentos constantes (nombres de tabla fijos); no hay entrada externa.
+                self.connection.execute(f"DELETE FROM {table}")  # nosec B608
+            self.connection.commit()
