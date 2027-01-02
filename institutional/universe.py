@@ -6,7 +6,7 @@ from datetime import date, datetime, time
 
 import pandas as pd
 
-from engine.market_clock import NEW_YORK_TZ, XNYS, session_close
+from engine.market_clock import NEW_YORK_TZ, XNYS
 
 from .models import AssetType, SecurityRecord
 from .store import InstitutionalStore
