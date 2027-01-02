@@ -33,12 +33,12 @@ jobs:
       - name: Require institutional market-data credentials
         run: test -n "$APCA_API_KEY_ID" && test -n "$APCA_API_SECRET_KEY"
       - name: Restore institutional state from Drive
+        id: state
         continue-on-error: true
         env:
           ANALISTA_MARKET_FOLDER_ID: ${{ vars.ANALISTA_MARKET_FOLDER_ID }}
           ANALISTA_DRIVE_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_DRIVE_SERVICE_ACCOUNT }}
-        run: |
-          python tools/state_sync.py download --store cache/institutional.db --state state/institutional_state.db
+        run: python -m tools.state_sync download --store cache/institutional.db --state state/institutional_state.db
       - name: Stage Market Data Engine publication (optional)
         id: mde
         continue-on-error: true
@@ -97,12 +97,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Persist institutional state to Drive
-        if: always()
+        if: always() && steps.state.outcome == 'success'
         continue-on-error: true
-        env:
-          ANALISTA_MARKET_FOLDER_ID: ${{ vars.ANALISTA_MARKET_FOLDER_ID }}
-          ANALISTA_DRIVE_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_DRIVE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -f cache/institutional.db ]; then
-            python tools/state_sync.py upload --store cache/institutional.db --state state/institutional_state.db
-          fi
+        run: python -m tools.state_sync upload --store cache/institutional.db --state state/institutional_state.db --upload-file state/upload/institutional_state.db
