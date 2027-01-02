@@ -127,3 +127,9 @@ def test_evaluation_boundary_keeps_after_close_decision():
     # 2026-12-31 01:00 UTC = 20:00 ET del 30/12 (sesión 30/12 ya cerrada)
     decision = datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc)
     assert OutcomeEvaluator._evaluation_boundary(decision) == decision
+
+
+def test_evaluation_boundary_skips_session_after_open():
+    # 2026-12-31 15:00 ET = 20:00 UTC: la sesión del día ya abrió -> empieza la siguiente
+    decision = datetime(2026, 12, 31, 20, 0, tzinfo=timezone.utc)
+    assert OutcomeEvaluator._evaluation_boundary(decision) == decision
