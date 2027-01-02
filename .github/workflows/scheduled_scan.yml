@@ -38,6 +38,9 @@ jobs:
         env:
           ANALISTA_MARKET_FOLDER_ID: ${{ vars.ANALISTA_MARKET_FOLDER_ID }}
           ANALISTA_DRIVE_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_DRIVE_SERVICE_ACCOUNT }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
         run: python -m tools.state_sync download --store cache/institutional.db --state state/institutional_state.db
       - name: Stage Market Data Engine publication (optional)
         id: mde
@@ -99,4 +102,10 @@ jobs:
       - name: Persist institutional state to Drive
         if: always() && steps.state.outcome == 'success'
         continue-on-error: true
+        env:
+          ANALISTA_MARKET_FOLDER_ID: ${{ vars.ANALISTA_MARKET_FOLDER_ID }}
+          ANALISTA_DRIVE_SERVICE_ACCOUNT: ${{ secrets.ANALISTA_DRIVE_SERVICE_ACCOUNT }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
         run: python -m tools.state_sync upload --store cache/institutional.db --state state/institutional_state.db --upload-file state/upload/institutional_state.db
