@@ -101,7 +101,9 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
             from tools.state_sync import import_state
 
             import_state(path, state_file)
-        store.clear_market_data()
+        rebuilds_market_data = bool(request.mde_db) or request.refresh
+        if rebuilds_market_data:
+            store.clear_market_data()
         ingestion: dict[str, object] | None = None
         source_used: str | None = None
         ingestor = InstitutionalIngestor(store)
