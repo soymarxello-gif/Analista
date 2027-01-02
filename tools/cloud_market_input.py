@@ -104,18 +104,15 @@ def drive_from_env(publish=False):
             from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
 
-            scope = (
-                "https://www.googleapis.com/auth/drive"
-                if publish
-                else "https://www.googleapis.com/auth/drive.readonly"
-            )
+             # El refresh token se emitió con scope "drive" completo: pedir un
+            # subconjunto (drive.readonly) hace que Google responda invalid_scope.
             credentials = Credentials(
                 None,
                 refresh_token=refresh_token,
                 token_uri="https://oauth2.googleapis.com/token",
                 client_id=client_id,
                 client_secret=client_secret,
-                scopes=[scope],
+                scopes=["https://www.googleapis.com/auth/drive"],
             )
             credentials.refresh(Request())
             return Drive(credentials=credentials, publish=publish)
