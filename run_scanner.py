@@ -71,8 +71,10 @@ def main() -> int:
         state_file = os.getenv("ANALISTA_STATE_FILE")
         if state_file:
             import_state(args.db, state_file)
-        # H5: rebuild market data every run; the persisted store keeps only signals/outcomes.
-        store.clear_market_data()
+        # H5: rebuild market data when this run loads new data; the persisted store keeps only signals/outcomes.
+        rebuilds_market_data = bool(args.mde_db) or args.ingest_live or args.source == "alpaca" or bool(args.import_bundle)
+        if rebuilds_market_data:
+            store.clear_market_data()
         ingestion: dict[str, object] | None = None
         ingestor = InstitutionalIngestor(store)
         source_used: str | None = None
