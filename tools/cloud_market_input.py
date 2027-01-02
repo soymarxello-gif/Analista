@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -21,14 +22,16 @@ def verify(path, size, sha):
 
 
 class Drive:
-    def __init__(self, credentials_json, *, publish=False):
-        from google.oauth2.service_account import Credentials
+    def __init__(self, credentials_json=None, *, publish=False, credentials=None):
         from googleapiclient.discovery import build
 
-        scope = "drive" if publish else "drive.readonly"
-        credentials = Credentials.from_service_account_info(
-            json.loads(credentials_json), scopes=[f"https://www.googleapis.com/auth/{scope}"]
-        )
+        if credentials is None:
+            from google.oauth2.service_account import Credentials
+
+            scope = "drive" if publish else "drive.readonly"
+            credentials = Credentials.from_service_account_info(
+                json.loads(credentials_json), scopes=[f"https://www.googleapis.com/auth/{scope}"]
+            )
         self.files = build("drive", "v3", credentials=credentials, cache_discovery=False).files()
 
     def find(self, folder, name, *, optional=False):
@@ -85,6 +88,38 @@ class Drive:
             fields="id",
             supportsAllDrives=True,
         ).execute()["id"]
+
+
+def drive_from_env(publish=False):
+    """Drive client: OAuth del usuario si está configurado (necesario para escribir), si no service account.
+
+    Las cuentas de servicio no tienen cuota en "Mi unidad": para escribir hace falta
+    OAuth (GOOGLE_OAUTH_CLIENT_ID/SECRET/REFRESH_TOKEN) o una unidad compartida.
+    """
+    if os.environ.get("GOOGLE_OAUTH_REFRESH_TOKEN"):
+        client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID")
+        client_secret = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET")
+        refresh_token = os.environ.get("GOOGLE_OAUTH_REFRESH_TOKEN")
+        if client_id and client_secret and refresh_token:
+            from google.auth.transport.requests import Request
+            from google.oauth2.credentials import Credentials
+
+            scope = (
+                "https://www.googleapis.com/auth/drive"
+                if publish
+                else "https://www.googleapis.com/auth/drive.readonly"
+            )
+            credentials = Credentials(
+                None,
+                refresh_token=refresh_token,
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=client_id,
+                client_secret=client_secret,
+                scopes=[scope],
+            )
+            credentials.refresh(Request())
+            return Drive(credentials=credentials, publish=publish)
+    return Drive(os.environ["ANALISTA_DRIVE_SERVICE_ACCOUNT"], publish=publish)
 
 
 def stage_history(drive, folder, working, expected_date):
