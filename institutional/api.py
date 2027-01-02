@@ -95,6 +95,13 @@ def create_app(database_path: str | Path | None = None, api_token: str | None = 
 
         configuration = load_config()
         effective_as_of = (request.as_of or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        # H5: rebuild market data every run; the persisted store keeps only signals/outcomes.
+        state_file = os.getenv("ANALISTA_STATE_FILE")
+        if state_file:
+            from tools.state_sync import import_state
+
+            import_state(path, state_file)
+        store.clear_market_data()
         ingestion: dict[str, object] | None = None
         source_used: str | None = None
         ingestor = InstitutionalIngestor(store)
