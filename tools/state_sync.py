@@ -17,9 +17,9 @@ def _drive(publish: bool):
     root = str(Path(__file__).resolve().parents[1])
     if root not in sys.path:
         sys.path.insert(0, root)
-    from tools.cloud_market_input import Drive
+    from tools.cloud_market_input import drive_from_env
 
-    return Drive(os.environ["ANALISTA_DRIVE_SERVICE_ACCOUNT"], publish=publish)
+    return drive_from_env(publish)
 
 
 def export_state(store_path: str | Path, state_path: str | Path) -> int:
